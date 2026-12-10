@@ -149,6 +149,49 @@
 ;; (prueba-tipo "tipo de un proc" "proc (x: int) x end" "(int -> int)")
 ;; (prueba-rechazo "suma de int y bool" "+(1, true)")
 
+;; ---------- Transacciones: atomic y abort ----------
+
+(prueba "atomic confirma: devuelve el valor del cuerpo"
+        "let x = ref(5) in atomic begin set x := +(deref(x), 10); deref(x) end onfail (m) -1 end end"
+        "15")
+(prueba "atomic confirma: las escrituras quedan"
+        "let x = ref(5) in begin atomic set x := 7 onfail (m) unit end; deref(x) end end"
+        "7")
+(prueba "abort revierte la celda a su valor de entrada"
+        "let x = ref(100) in begin atomic begin set x := 1; set x := 2; abort(\"no\") end onfail (m) unit end; deref(x) end end"
+        "100")
+(prueba "el manejador recibe el mensaje y su valor es el del bloque"
+        "atomic begin abort(\"fallo\"); \"no llega\" end onfail (m) concat(\"atrapado: \", m) end"
+        "atrapado: fallo")
+(prueba "dentro del bloque deref ve lo tentativo; el manejador ve lo revertido"
+        "let x = ref(1) in atomic begin set x := 5; abort(to-string(deref(x))); \"\" end onfail (m) concat(m, to-string(deref(x))) end end"
+        "51")
+(prueba "las celdas creadas dentro del bloque se descartan"
+        "let r = ref(ref(0)) in begin atomic begin set r := ref(7); set deref(r) := 8; abort(\"x\") end onfail (m) unit end; deref(deref(r)) end end"
+        "0")
+(prueba "anidamiento: la hija aborta y solo revierte lo suyo"
+        "let a = ref(1), b = ref(1) in begin atomic begin set a := 2; atomic begin set b := 99; abort(\"hija\") end onfail (m) unit end; set b := +(deref(b), 10) end onfail (m) unit end; +(*(deref(a), 100), deref(b)) end end"
+        "211")
+(prueba "anidamiento: la hija confirma y el padre aborta, se revierte todo"
+        "let x = ref(0) in begin atomic begin atomic set x := 5 onfail (m) unit end; abort(\"padre\") end onfail (m) unit end; deref(x) end end"
+        "0")
+(prueba "anidamiento: un abort en el manejador de la hija lo atrapa el padre"
+        "let x = ref(0) in atomic begin set x := 1; atomic begin set x := 2; abort(\"a\"); unit end onfail (m) begin abort(concat(m, \"b\")); unit end end; \"no llega\" end onfail (m) concat(m, to-string(deref(x))) end end"
+        "ab0")
+(prueba "abort desde un procedimiento llamado dentro del bloque"
+        "let x = ref(0), f = proc (r: ref(int)) begin set r := 9; abort(\"en proc\") end end in begin atomic apply f (x) onfail (m) unit end; deref(x) end end"
+        "0")
+(prueba "un bloque que aborta y otro que confirma sobre la misma celda"
+        "let x = ref(0) in begin atomic begin set x := 50; abort(\"uno\") end onfail (m) unit end; atomic set x := +(deref(x), 3) onfail (m) unit end; deref(x) end end"
+        "3")
+(prueba "abort dentro de un while revierte todas las vueltas"
+        "let i = ref(0) in begin atomic while true do if ==(deref(i), 4) then abort(\"tope\") else set i := +(deref(i), 1) end end onfail (m) unit end; deref(i) end end"
+        "0")
+(prueba-rechazo "abort fuera de un bloque atomic detiene el programa"
+                "abort(\"suelto\")")
+(prueba-rechazo "un error de ejecucion no lo atrapa onfail"
+                "atomic /(1, 0) onfail (m) 0 end")
+
 ;;; ==========================================================
 ;;; Resumen
 ;;; ==========================================================

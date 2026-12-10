@@ -10,7 +10,7 @@
 ;; =========================================================
 ;; MODULO: INTERPRETE
 ;; Evaluacion de expresiones TxLang-UV.
-;; Alcance: primera entrega.
+;; Alcance: primera entrega y transacciones (atomic, abort).
 ;; =========================================================
 
 
@@ -329,7 +329,87 @@
 
 
 ;; ---------------------------------------------------------
-;; 11. Evaluacion de expresiones: value-of
+;; 11. Transacciones: atomic y abort
+;;
+;; El almacen (almacen.rkt) lleva la pila de transacciones y
+;; sabe abrir, confirmar y revertir. Aqui se resuelve el flujo
+;; de control: abort tiene que salir del cuerpo del atomic mas
+;; interno, sin importar que tan adentro se evalue.
+;;
+;; Para eso cada atomic captura su continuacion con
+;; call-with-current-continuation y la apila en pila-escapes.
+;; abort toma la de la cima, revierte la transaccion de la cima
+;; y salta a esa continuacion con el mensaje. Las dos pilas
+;; crecen y decrecen juntas: la cima de pila-escapes siempre
+;; corresponde a la transaccion de la cima del almacen.
+
+;; Lo que devuelve el cuerpo de un atomic: termino bien con un
+;; valor, o aborto con un mensaje.
+(define-datatype resultado-atomic resultado-atomic?
+  (cuerpo-terminado
+   (valor expval?))
+  (cuerpo-abortado
+   (mensaje string?)))
+
+(define pila-escapes '())
+
+(define inicializar-escapes!
+  (lambda ()
+    (set! pila-escapes '())))
+
+
+;; atomic <cuerpo> onfail (id) <manejador> end
+;; 1. Abre la transaccion y apila el punto de escape.
+;; 2. Si el cuerpo termina, desapila y confirma: el valor del
+;;    bloque es el del cuerpo.
+;; 3. Si el cuerpo aborta, ejecutar-abort ya desapilo y
+;;    revirtio; se evalua el manejador con id ligado al
+;;    mensaje. El manejador corre fuera de la transaccion, asi
+;;    que un abort dentro de el lo atrapa el atomic padre.
+
+(define evaluar-atomic
+  (lambda (cuerpo manejador-id manejador amb)
+    (let ((resultado
+           (call-with-current-continuation
+            (lambda (escape)
+              (begin
+                (abrir-transaccion!)
+                (set! pila-escapes (cons escape pila-escapes))
+                (let ((valor (value-of cuerpo amb)))
+                  (begin
+                    (set! pila-escapes (cdr pila-escapes))
+                    (confirmar-transaccion!)
+                    (cuerpo-terminado valor))))))))
+      (cases resultado-atomic resultado
+        (cuerpo-terminado (valor) valor)
+        (cuerpo-abortado (mensaje)
+          (value-of
+           manejador
+           (extender-amb (list manejador-id)
+                         (list (string-val mensaje))
+                         amb)))))))
+
+
+;; abort(E): E debe ser una cadena. Fuera de todo atomic
+;; detiene el programa con un error.
+
+(define ejecutar-abort
+  (lambda (valor)
+    (let ((mensaje (expval->string valor)))
+      (if (or (null? pila-escapes) (not (en-transaccion?)))
+          (eopl:error
+           'abort
+           "abort fuera de un bloque atomic: ~a"
+           mensaje)
+          (let ((escape (car pila-escapes)))
+            (begin
+              (set! pila-escapes (cdr pila-escapes))
+              (revertir-transaccion!)
+              (escape (cuerpo-abortado mensaje))))))))
+
+
+;; ---------------------------------------------------------
+;; 12. Evaluacion de expresiones: value-of
 
 (define value-of
   (lambda (exp amb)
@@ -446,17 +526,15 @@
           amb)))
 
 
-      ;; Construcciones de segunda entrega
+;; Transacciones
       (atomic-exp (cuerpo manejador-id manejador)
-        (eopl:error
-         'atomic
-         "Los bloques atomic pertenecen a la segunda entrega"))
+        (evaluar-atomic cuerpo manejador-id manejador amb))
 
       (abort-exp (e)
-        (eopl:error
-         'abort
-         "abort pertenece a la segunda entrega"))
+        (ejecutar-abort (value-of e amb)))
 
+
+      ;; Construcciones de segunda entrega
       (new-exp (nombre campos valores)
         (eopl:error
          'new
@@ -477,4 +555,5 @@
         (un-programa (declaraciones expresion)
           (begin
             (inicializar-almacen!)
+            (inicializar-escapes!)
             (value-of expresion (amb-vacio))))))))

@@ -17,6 +17,7 @@
           (un-programa (declaraciones expresion)
                        (begin
                          (inicializar-almacen!)
+                         (inicializar-escapes!)
                          (value-of expresion (amb-vacio)))))))))
 
 ;; Ejecuta un programa y devuelve su resultado como texto
