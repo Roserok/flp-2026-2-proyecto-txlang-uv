@@ -5,7 +5,9 @@
 
 ;; El marcador interno representa abort(E): la expresion no retorna y, por
 ;; tanto, es compatible con el tipo que su contexto espere.
-(define tipo-aborto 'tipo-aborto)
+;; proc-tipo exige un resultado tipo?. El nombre interno empieza por
+;; un caracter que nunca puede iniciar un identificador de TxLang.
+(define tipo-aborto (registro-tipo '@aborto))
 (define tipo-aborto? (lambda (t) (eq? t tipo-aborto)))
 
 ;; =========================================================
@@ -204,20 +206,20 @@
 (define tipo-numerico-binario
   (lambda (nombre args)
     (let ((uno (car args)) (otro (cadr args)))
-      (cond ((tipo-aborto? uno) otro) ((tipo-aborto? otro) uno)
-            ((not (tipo-numerico? uno))
+      (cond ((not (tipo-numerico? uno))
              (eopl:error nombre "Se esperaba tipo numerico y se encontro ~a"
                          (tipo->texto uno)))
             ((not (tipo-numerico? otro))
              (eopl:error nombre "Se esperaba tipo numerico y se encontro ~a"
                          (tipo->texto otro)))
+            ((tipo-aborto? uno) otro)
             ((tipo-igual? uno otro) uno)
             (else (eopl:error nombre
                               "Los operandos numericos deben tener el mismo tipo: ~a y ~a"
                               (tipo->texto uno) (tipo->texto otro)))))))
 
 (define tipo-de-primitiva
-  (lambda (prim args)
+  (lambda (prim args expresiones)
     (cases primitiva prim
       (suma-prim () (begin (exigir-aridad '+ args 2) (tipo-numerico-binario '+ args)))
       (resta-prim () (begin (exigir-aridad '- args 2) (tipo-numerico-binario '- args)))
@@ -249,15 +251,22 @@
                               (exigir-tipo (car args) (string-tipo) 'length) (int-tipo)))
       (to-string-prim () (begin (exigir-aridad 'to-string args 1) (string-tipo)))
       (to-number-prim () (begin (exigir-aridad 'to-number args 1)
-                                 (exigir-tipo (car args) (string-tipo) 'to-number) (int-tipo)))
+                                 (exigir-tipo (car args) (string-tipo) 'to-number)
+                                 (cases expresion (car expresiones)
+                                   (cadena-exp (s)
+                                     (let ((n (string->number (texto-de-cadena s))))
+                                       (if (and n (not (and (integer? n) (exact? n))))
+                                           (float-tipo) (int-tipo))))
+                                   ;; Las cadenas calculadas se convierten en ejecucion.
+                                   (else (int-tipo)))))
       (print-prim () (begin (exigir-aridad 'print args 1) (unit-tipo))))))
 
 (define tipo-de-secuencia
   (lambda (exps amb registros)
     (let ((primero (tipo-de-expresion (car exps) amb registros)))
-      (if (tipo-aborto? primero) tipo-aborto
-          (if (null? (cdr exps)) primero
-              (tipo-de-secuencia (cdr exps) amb registros))))))
+      (if (null? (cdr exps)) primero
+          (let ((resto (tipo-de-secuencia (cdr exps) amb registros)))
+            (if (tipo-aborto? primero) tipo-aborto resto))))))
 
 (define tipo-rama-elif
   (lambda (pruebas ramas alternativa amb registros)
@@ -343,8 +352,8 @@
       (unit-exp () (unit-tipo)) (var-exp (id) (buscar-tipo amb id))
       (let-exp (ids exps cuerpo)
         (let ((tipos (tipos-de-expresiones exps amb registros)))
-          (if (hay-aborto? tipos) tipo-aborto
-              (tipo-de-expresion cuerpo (extender-amb-tipos ids tipos amb) registros))))
+          (let ((resultado (tipo-de-expresion cuerpo (extender-amb-tipos ids tipos amb) registros)))
+            (if (hay-aborto? tipos) tipo-aborto resultado))))
       (ref-exp (e) (let ((t (tipo-de-expresion e amb registros)))
                      (if (tipo-aborto? t) tipo-aborto (ref-tipo t))))
       (deref-exp (e)
@@ -357,9 +366,11 @@
       (set-exp (referencia valor)
         (let ((tr (tipo-de-expresion referencia amb registros))
               (tv (tipo-de-expresion valor amb registros)))
-          (if (or (tipo-aborto? tr) (tipo-aborto? tv)) tipo-aborto
+          (if (tipo-aborto? tr) tipo-aborto
               (cases tipo tr
-                (ref-tipo (contenido) (begin (exigir-tipo tv contenido 'set) (unit-tipo)))
+                (ref-tipo (contenido)
+                  (begin (exigir-tipo tv contenido 'set)
+                         (if (tipo-aborto? tv) tipo-aborto (unit-tipo))))
                 (else (eopl:error 'set "Se esperaba tipo ref(T) y se encontro ~a"
                                   (tipo->texto tr)))))))
       (begin-exp (primera resto) (tipo-de-secuencia (cons primera resto) amb registros))
@@ -370,29 +381,26 @@
       (while-exp (prueba cuerpo)
         (begin (exigir-tipo (tipo-de-expresion prueba amb registros) (bool-tipo) 'while)
                (tipo-de-expresion cuerpo amb registros) (unit-tipo)))
-      (prim-exp (prim args) (tipo-de-primitiva prim (tipos-de-expresiones args amb registros)))
+      (prim-exp (prim args)
+        (let* ((tipos (tipos-de-expresiones args amb registros))
+               (resultado (tipo-de-primitiva prim tipos args)))
+          (if (hay-aborto? tipos) tipo-aborto resultado)))
       (proc-exp (ids tipos cuerpo)
         (begin (validar-tipos-declarados! tipos registros)
                (let ((tipo-cuerpo
                       (tipo-de-expresion cuerpo
                                           (extender-amb-tipos ids tipos amb)
                                           registros)))
-                 ;; Un proc cuyo cuerpo aborta no tiene un resultado normal.
-                 ;; unit permite representarlo con el datatype de tipos del
-                 ;; lenguaje; al invocarlo, abort sigue siendo compatible con
-                 ;; el contexto que lo espera.
-                 (proc-tipo tipos
-                            (if (tipo-aborto? tipo-cuerpo)
-                                (unit-tipo)
-                                tipo-cuerpo)))))
+                 (proc-tipo tipos tipo-cuerpo))))
       (apply-exp (rator rands)
         (let ((tr (tipo-de-expresion rator amb registros))
               (ta (tipos-de-expresiones rands amb registros)))
-          (if (or (tipo-aborto? tr) (hay-aborto? ta)) tipo-aborto
+          (if (tipo-aborto? tr) tipo-aborto
               (cases tipo tr
                 (proc-tipo (parametros resultado)
                   (begin (exigir-aridad 'apply ta (length parametros))
-                         (verificar-argumentos! ta parametros) resultado))
+                         (verificar-argumentos! ta parametros)
+                         (if (hay-aborto? ta) tipo-aborto resultado)))
                 (else (eopl:error 'apply
                                   "Se esperaba un tipo de procedimiento y se encontro ~a"
                                   (tipo->texto tr)))))))

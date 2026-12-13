@@ -143,6 +143,34 @@
 ;; 8. Unparse de expresiones
 ;; ==========================================================
 
+;; El scanner admite decimales, pero no exponentes. Desplazar el punto
+;; en el texto conserva los digitos sin redondear de nuevo el numero.
+(define decimal-flotante
+  (lambda (n)
+    (let* ((texto (number->string n))
+           (fin (string-length texto)))
+      (let buscar ((i 0))
+        (cond
+          ((= i fin) texto)
+          ((char=? (string-ref texto i) #\e)
+           (let* ((inicio (if (negative? n) 1 0))
+                  (exponente (string->number (substring texto (+ i 1) fin)))
+                  (punto (+ 1 exponente))
+                  (digitos (string-append
+                            (substring texto inicio (+ inicio 1))
+                            (substring texto (min i (+ inicio 2)) i)))
+                  (largo (string-length digitos)))
+             (string-append
+              (substring texto 0 inicio)
+              (cond
+                ((<= punto 0)
+                 (string-append "0." (make-string (- punto) #\0) digitos))
+                ((>= punto largo)
+                 (string-append digitos (make-string (- punto largo) #\0) ".0"))
+                (else (string-append (substring digitos 0 punto) "."
+                                     (substring digitos punto largo)))))))
+          (else (buscar (+ i 1))))))))
+
 (define unparse-expresion
   (lambda (exp)
     (cases expresion exp
@@ -152,7 +180,7 @@
         (number->string n))
 
       (flot-exp (n)
-        (number->string n))
+        (decimal-flotante n))
 
       (cadena-exp (c)
         (string-append "\"" (texto-de-cadena c) "\""))
