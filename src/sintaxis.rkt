@@ -207,14 +207,27 @@
       (atomic-exp (cuerpo id manejador)
         (begin (validar-expresion! cuerpo) (validar-expresion! manejador)))
       (abort-exp (e) (validar-expresion! e))
-      (new-exp (nombre campos exps) (validar-lista-expresiones! exps))
+      (new-exp (nombre campos exps)
+        (if (null? campos)
+            (eopl:error 'scan&parse "new ~s requiere al menos un campo" nombre)
+            (validar-lista-expresiones! exps)))
       (field-exp (e campo) (validar-expresion! e)))))
 
 (define validar-programa-forma!
   (lambda (pgm)
     (cases programa pgm
       (un-programa (declaraciones cuerpo)
-        (begin (validar-expresion! cuerpo) pgm)))))
+        (begin
+          (for-each
+           (lambda (declaracion)
+             (cases decl-registro declaracion
+               (decl-reg (nombre campos tipos)
+                 (if (null? campos)
+                     (eopl:error 'scan&parse "record ~s requiere al menos un campo" nombre)
+                     #t))))
+           declaraciones)
+          (validar-expresion! cuerpo)
+          pgm)))))
 
 (define scan&parse
   (lambda (texto)
