@@ -1,7 +1,7 @@
 #lang eopl
 ;Autores: Oliver De Jesus Arboleda Baez 2459684, Maria Fernanda Betancourt Montoya 2459510, Kevin Andres Rosero Romo 2459554
 
-(require "sintaxis.rkt")
+(require "valores.rkt")
 
 ;; ==========================================================
 ;; 1. TAD Ambiente
@@ -28,23 +28,7 @@
    (amb ambiente?)))
 
 ;; ==========================================================
-;; 2. Resultado de una búsqueda recursiva
-
-;; Se utiliza para evitar una dependencia circular con
-;; valores.rkt.
-;;
-;; Cuando se encuentra una función recursiva, se devuelve
-;; esta estructura. El intérprete será el encargado de
-;; convertirla en una clausura.
-
-(define-datatype enlace-recursivo enlace-recursivo?
-  (enlace-proc-rec
-   (ids list?)
-   (cuerpo expresion?)
-   (amb ambiente?)))
-
-;; ==========================================================
-;; 3. Constructor de ambientes
+;; 2. Constructor de ambientes
 
 (define extender-amb
   (lambda (ids vals amb)
@@ -62,7 +46,7 @@
                     "las listas de funciones recursivas no coinciden"))))
 
 ;; ==========================================================
-;; 4. Búsqueda de identificadores
+;; 3. Búsqueda de identificadores
 
 ;; Busca la posición de un identificador en una lista.
 ;; Devuelve #f si no lo encuentra.
@@ -79,7 +63,7 @@
       (buscar lista 0))))
 
 ;; ==========================================================
-;; 5. Buscar en el ambiente
+;; 4. Buscar en el ambiente
 
 (define buscar-amb
   (lambda (amb id)
@@ -102,13 +86,13 @@
       (amb-rec (nombres ids-lista cuerpos amb-anterior)
         (let ((pos (posicion id nombres)))
           (if pos
-              (enlace-proc-rec
+              (proc-val
                (list-ref ids-lista pos)
                (list-ref cuerpos pos)
                amb)
               (buscar-amb amb-anterior id)))))))
 
 ;; ==========================================================
-;; 6. Exportación del módulo
+;; 5. Exportación del módulo
 
 (provide (all-defined-out))

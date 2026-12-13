@@ -1,5 +1,5 @@
 #lang eopl
-;Autores: Oliver De Jesus Arboleda Baez 2459684, Maria Fernanda Betancourt Montoya 2459510, Kevin Andres Rosero Romo 2459554
+;Autores: Nombre1 Codigo1, Nombre2 Codigo2, ...
 
 #|
   Los diez ejemplos del anexo del enunciado, copiados literalmente del

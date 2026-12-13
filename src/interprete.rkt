@@ -329,16 +329,6 @@
           (newline)
           (unit-val))))))
 
-(define buscar-valor-amb
-  (lambda (amb id)
-    (let ((encontrado (buscar-amb amb id)))
-      (if (enlace-recursivo? encontrado)
-          (cases enlace-recursivo encontrado
-            (enlace-proc-rec (ids cuerpo amb-rec)
-              (proc-val ids cuerpo amb-rec)))
-          encontrado))))
-
-
 ;; ---------------------------------------------------------
 ;; 11. Transacciones: atomic y abort
 ;;
@@ -452,7 +442,7 @@
 
       ;; Variables
       (var-exp (id)
-  (buscar-valor-amb amb id))
+        (buscar-amb amb id))
 
 
       ;; Ligaduras let
