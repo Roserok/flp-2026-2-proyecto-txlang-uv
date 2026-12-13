@@ -15,7 +15,7 @@
 
 (define-datatype ambiente-tipos ambiente-tipos?
   (amb-tipos-vacio)
-  (amb-tipos-extendido (ids list?) (tipos list?) (amb ambiente-tipos?)))
+  (amb-tipos-extendido (ids list?) (tipos list?) (cadenas list?) (amb ambiente-tipos?)))
 
 (define posicion-tipo
   (lambda (id ids)
@@ -28,7 +28,7 @@
 (define extender-amb-tipos
   (lambda (ids tipos amb)
     (if (= (length ids) (length tipos))
-        (amb-tipos-extendido ids tipos amb)
+        (amb-tipos-extendido ids tipos (map (lambda (id) #f) ids) amb)
         (eopl:error 'extender-amb-tipos
                     "La cantidad de identificadores y tipos no coincide"))))
 
@@ -37,7 +37,7 @@
     (cases ambiente-tipos amb
       (amb-tipos-vacio ()
         (eopl:error 'buscar-tipo "Identificador sin tipo: ~s" id))
-      (amb-tipos-extendido (ids tipos anterior)
+      (amb-tipos-extendido (ids tipos cadenas anterior)
         (let ((p (posicion-tipo id ids)))
           (if p (list-ref tipos p) (buscar-tipo anterior id)))))))
 
@@ -218,8 +218,45 @@
                               "Los operandos numericos deben tener el mismo tipo: ~a y ~a"
                               (tipo->texto uno) (tipo->texto otro)))))))
 
+;; Solo se conserva texto conocido estaticamente. Una ligadura nueva
+;; oculta la anterior incluso si su contenido no es conocido.
+(define buscar-cadena
+  (lambda (amb id)
+    (cases ambiente-tipos amb
+      (amb-tipos-vacio () #f)
+      (amb-tipos-extendido (ids tipos cadenas anterior)
+        (let ((p (posicion-tipo id ids)))
+          (if p (list-ref cadenas p) (buscar-cadena anterior id)))))))
+
+(define cadena-estatica
+  (lambda (exp amb)
+    (cases expresion exp
+      (cadena-exp (s) (texto-de-cadena s))
+      (var-exp (id) (buscar-cadena amb id))
+      (prim-exp (op args)
+        (cases primitiva op
+          (concat-prim ()
+            (let ((a (cadena-estatica (car args) amb))
+                  (b (cadena-estatica (cadr args) amb)))
+              (and a b (string-append a b))))
+          (else #f)))
+      (else #f))))
+
+(define tipo-conversion
+  (lambda (exp amb)
+    (let* ((texto (cadena-estatica exp amb))
+           (n (and texto (string->number texto))))
+      (cond
+        ((not texto)
+         (eopl:error 'to-number
+                     "Se esperaba una cadena numerica conocida y se encontro string de contenido indeterminado"))
+        ((not (real? n))
+         (eopl:error 'to-number "Se esperaba int o float y se encontro ~s" texto))
+        ((and (integer? n) (exact? n)) (int-tipo))
+        (else (float-tipo))))))
+
 (define tipo-de-primitiva
-  (lambda (prim args expresiones)
+  (lambda (prim args expresiones amb)
     (cases primitiva prim
       (suma-prim () (begin (exigir-aridad '+ args 2) (tipo-numerico-binario '+ args)))
       (resta-prim () (begin (exigir-aridad '- args 2) (tipo-numerico-binario '- args)))
@@ -252,13 +289,8 @@
       (to-string-prim () (begin (exigir-aridad 'to-string args 1) (string-tipo)))
       (to-number-prim () (begin (exigir-aridad 'to-number args 1)
                                  (exigir-tipo (car args) (string-tipo) 'to-number)
-                                 (cases expresion (car expresiones)
-                                   (cadena-exp (s)
-                                     (let ((n (string->number (texto-de-cadena s))))
-                                       (if (and n (not (and (integer? n) (exact? n))))
-                                           (float-tipo) (int-tipo))))
-                                   ;; Las cadenas calculadas se convierten en ejecucion.
-                                   (else (int-tipo)))))
+                                 (if (tipo-aborto? (car args)) tipo-aborto
+                                     (tipo-conversion (car expresiones) amb))))
       (print-prim () (begin (exigir-aridad 'print args 1) (unit-tipo))))))
 
 (define tipo-de-secuencia
@@ -352,7 +384,10 @@
       (unit-exp () (unit-tipo)) (var-exp (id) (buscar-tipo amb id))
       (let-exp (ids exps cuerpo)
         (let ((tipos (tipos-de-expresiones exps amb registros)))
-          (let ((resultado (tipo-de-expresion cuerpo (extender-amb-tipos ids tipos amb) registros)))
+          ;; Todas las ligaduras de let se analizan en el ambiente exterior.
+          (let* ((cadenas (map (lambda (e) (cadena-estatica e amb)) exps))
+                 (local (amb-tipos-extendido ids tipos cadenas amb))
+                 (resultado (tipo-de-expresion cuerpo local registros)))
             (if (hay-aborto? tipos) tipo-aborto resultado))))
       (ref-exp (e) (let ((t (tipo-de-expresion e amb registros)))
                      (if (tipo-aborto? t) tipo-aborto (ref-tipo t))))
@@ -383,7 +418,7 @@
                (tipo-de-expresion cuerpo amb registros) (unit-tipo)))
       (prim-exp (prim args)
         (let* ((tipos (tipos-de-expresiones args amb registros))
-               (resultado (tipo-de-primitiva prim tipos args)))
+               (resultado (tipo-de-primitiva prim tipos args amb)))
           (if (hay-aborto? tipos) tipo-aborto resultado)))
       (proc-exp (ids tipos cuerpo)
         (begin (validar-tipos-declarados! tipos registros)
