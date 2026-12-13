@@ -25,4 +25,9 @@
   (lambda (texto)
     (expval->texto (interpretar texto))))
 
+(define tipo-del-programa
+  (lambda (entrada)
+    (let ((pgm (if (string? entrada) (scan&parse entrada) entrada)))
+      (tipo->texto (tipo-del-arbol pgm)))))
+
 (provide (all-defined-out))
