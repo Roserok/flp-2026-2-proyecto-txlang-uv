@@ -655,7 +655,7 @@ abrir la hija, así que $v$ también es el valor de $\ell$ al abrir el
 padre: es justo lo que el padre necesita para deshacer. Si
 $\ell \geq L_p$, la celda la creó el padre y la descarta al revertir.
 Sin esta herencia, un `abort` del padre no desharía lo que la hija
-confirmó (ejemplo 36 del informe de AST, resultado `0`). La
+confirmó (ejemplo 27 del informe de AST, resultado `0`). La
 demostración completa está en el teorema de la sección 3.3.
 
 **Conclusión:** `heredar-bitacora` es correcta respecto a su
@@ -1500,7 +1500,7 @@ $\blacksquare$
 después el padre $p$ aborta, el almacén vuelve a $\sigma_p$,
 deshaciendo también lo que escribió la hija: por el lema, tras la
 confirmación $E_p$ ya incluye las entradas de la hija, y el teorema
-aplica al padre. Programa (ejemplo 36 del informe de AST):
+aplica al padre. Programa (ejemplo 27 del informe de AST):
 
 ```text
 let x = ref(0) in
@@ -1530,7 +1530,7 @@ Por eso `abort` revierte siempre la transacción del `atomic` al que
 salta. El manejador se evalúa **después** de que `call-with-current-continuation`
 devuelve, cuando ambas pilas ya perdieron el marco de este bloque;
 un `abort` dentro del manejador va, entonces, al `atomic` padre
-(ejemplo 35 del informe de AST). Si `pila-escapes` está vacía,
+(ejemplo 26 del informe de AST). Si `pila-escapes` está vacía,
 `abort` levanta el error `abort fuera de un bloque atomic`.
 
 Confirmación de una hija que escribió la celda 1 cuando el padre ya
@@ -1839,7 +1839,7 @@ ni imprime nada. Los cinco programas mal tipados de
   `scan&parse(unparse(a)) = a` para todo AST `a`; se demuestra por
   inducción estructural sobre `a`, con un caso por constructor en el
   que cada subárbol se imprime en la posición que le da la gramática,
-  y se comprobó en los 42 ejemplos del informe de AST y en las
+  y se comprobó en los 33 ejemplos del informe de AST y en las
   pruebas de ida y vuelta de `pruebas-txlang.rkt`.
 - **Pruebas.** `pruebas-txlang.rkt` tiene 62 pruebas: las 2 del
   docente, programas de las dos entregas con su salida esperada

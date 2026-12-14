@@ -343,40 +343,7 @@ graph TD
 
 ---
 
-### Ejemplo 7 — Primitivas numéricas: suma
-
-**Expresión concreta:**
-
-```scheme
-+(2, 3)
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["prim-exp"]
-  n4["suma-prim"]
-  n3 -->|"prim"| n4
-  n5["lit-exp"]
-  n6["2"]
-  n5 -->|"numero"| n6
-  n3 -->|"args[0]"| n5
-  n7["lit-exp"]
-  n8["3"]
-  n7 -->|"numero"| n8
-  n3 -->|"args[1]"| n7
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** Toda primitiva produce un `prim-exp` con dos campos: `prim`, el constructor del operador (`suma-prim`), y `args`, la lista de operandos. Los dos operandos son `int`, así que el resultado es `int`: `5`.
-
----
-
-### Ejemplo 8 — Primitivas numéricas: expresiones anidadas
+### Ejemplo 7 — Primitivas numéricas: expresiones anidadas
 
 **Expresión concreta:**
 
@@ -413,11 +380,11 @@ graph TD
   n1 -->|"cuerpo"| n3
 ```
 
-**Explicación:** El segundo argumento de la resta es otro `prim-exp` con `mult-prim`. El árbol refleja la notación prefija: no hace falta precedencia de operadores porque cada aplicación lleva sus paréntesis. Resultado: `10 - 6 = 4`.
+**Explicación:** Toda primitiva produce un `prim-exp` con dos campos: `prim`, el constructor del operador, y `args`, la lista de operandos. El segundo argumento de la resta es otro `prim-exp` con `mult-prim`. El árbol refleja la notación prefija: no hace falta precedencia de operadores porque cada aplicación lleva sus paréntesis. Resultado: `10 - 6 = 4`.
 
 ---
 
-### Ejemplo 9 — Primitivas numéricas: división entre flotantes
+### Ejemplo 8 — Primitivas numéricas: división entre flotantes
 
 **Expresión concreta:**
 
@@ -446,44 +413,11 @@ graph TD
   n1 -->|"cuerpo"| n3
 ```
 
-**Explicación:** Misma forma que la suma, con `div-prim` y dos `flot-exp`. Como los dos operandos son `float`, la división es la real: resultado `2.5` de tipo `float` (entre enteros, `/` es la división entera).
+**Explicación:** Un `prim-exp` con `div-prim` y dos `flot-exp`. Como los dos operandos son `float`, la división es la real: resultado `2.5` de tipo `float` (entre enteros, `/` es la división entera).
 
 ---
 
-### Ejemplo 10 — Relacionales: menor que
-
-**Expresión concreta:**
-
-```scheme
-<(1, 2)
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["prim-exp"]
-  n4["menor-prim"]
-  n3 -->|"prim"| n4
-  n5["lit-exp"]
-  n6["1"]
-  n5 -->|"numero"| n6
-  n3 -->|"args[0]"| n5
-  n7["lit-exp"]
-  n8["2"]
-  n7 -->|"numero"| n8
-  n3 -->|"args[1]"| n7
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** `menor-prim` con dos `lit-exp`. Los operandos deben ser del mismo tipo numérico y el resultado es `bool`: `true`.
-
----
-
-### Ejemplo 11 — Booleanas: and con una relacional y un not
+### Ejemplo 9 — Booleanas: and con una relacional y un not
 
 **Expresión concreta:**
 
@@ -526,56 +460,7 @@ graph TD
 
 ---
 
-### Ejemplo 12 — Booleanas: or con igualdad y desigualdad
-
-**Expresión concreta:**
-
-```scheme
-or(==(1, 2), !=(3, 4))
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["prim-exp"]
-  n4["or-prim"]
-  n3 -->|"prim"| n4
-  n5["prim-exp"]
-  n6["igual-prim"]
-  n5 -->|"prim"| n6
-  n7["lit-exp"]
-  n8["1"]
-  n7 -->|"numero"| n8
-  n5 -->|"args[0]"| n7
-  n9["lit-exp"]
-  n10["2"]
-  n9 -->|"numero"| n10
-  n5 -->|"args[1]"| n9
-  n3 -->|"args[0]"| n5
-  n11["prim-exp"]
-  n12["diferente-prim"]
-  n11 -->|"prim"| n12
-  n13["lit-exp"]
-  n14["3"]
-  n13 -->|"numero"| n14
-  n11 -->|"args[0]"| n13
-  n15["lit-exp"]
-  n16["4"]
-  n15 -->|"numero"| n16
-  n11 -->|"args[1]"| n15
-  n3 -->|"args[1]"| n11
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** `or-prim` combina `igual-prim` y `diferente-prim`. Ambas exigen que sus dos operandos tengan el mismo tipo y devuelven `bool`. Resultado: `false or true = true`.
-
----
-
-### Ejemplo 13 — Cadenas: concat
+### Ejemplo 10 — Cadenas: concat
 
 **Expresión concreta:**
 
@@ -608,7 +493,7 @@ graph TD
 
 ---
 
-### Ejemplo 14 — Cadenas: length y to-string anidados
+### Ejemplo 11 — Cadenas: length y to-string anidados
 
 **Expresión concreta:**
 
@@ -641,7 +526,7 @@ graph TD
 
 ---
 
-### Ejemplo 15 — Conversión y print
+### Ejemplo 12 — Conversión y print
 
 **Expresión concreta:**
 
@@ -674,7 +559,7 @@ graph TD
 
 ---
 
-### Ejemplo 16 — Condicional: if sin elif
+### Ejemplo 13 — Condicional: if sin elif
 
 **Expresión concreta:**
 
@@ -711,7 +596,7 @@ graph TD
 
 ---
 
-### Ejemplo 17 — Condicional: if con elif
+### Ejemplo 14 — Condicional: if con elif
 
 **Expresión concreta:**
 
@@ -750,7 +635,7 @@ graph TD
 
 ---
 
-### Ejemplo 18 — Ciclo: while con memoria mutable
+### Ejemplo 15 — Ciclo: while con memoria mutable
 
 **Expresión concreta:**
 
@@ -817,7 +702,7 @@ graph TD
 
 ---
 
-### Ejemplo 19 — Almacén: ref
+### Ejemplo 16 — Almacén: ref
 
 **Expresión concreta:**
 
@@ -844,7 +729,7 @@ graph TD
 
 ---
 
-### Ejemplo 20 — Almacén: deref
+### Ejemplo 17 — Almacén: deref
 
 **Expresión concreta:**
 
@@ -881,7 +766,7 @@ graph TD
 
 ---
 
-### Ejemplo 21 — Almacén: set y deref en secuencia
+### Ejemplo 18 — Almacén: set y deref en secuencia
 
 **Expresión concreta:**
 
@@ -930,46 +815,7 @@ graph TD
 
 ---
 
-### Ejemplo 22 — Procedimientos: proc con un parámetro
-
-**Expresión concreta:**
-
-```scheme
-proc (x: int) +(x, 1) end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["proc-exp"]
-  n4["x"]
-  n3 -->|"ids[0]"| n4
-  n5["int-tipo"]
-  n3 -->|"tipos[0]"| n5
-  n6["prim-exp"]
-  n7["suma-prim"]
-  n6 -->|"prim"| n7
-  n8["var-exp"]
-  n9["x"]
-  n8 -->|"id"| n9
-  n6 -->|"args[0]"| n8
-  n10["lit-exp"]
-  n11["1"]
-  n10 -->|"numero"| n11
-  n6 -->|"args[1]"| n10
-  n3 -->|"cuerpo"| n6
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** `proc-exp` guarda los parámetros en `ids` y sus tipos declarados en `tipos` (listas paralelas), y el cuerpo. Su tipo es `(int -> int)`; su valor es una clausura que captura el ambiente de definición.
-
----
-
-### Ejemplo 23 — Procedimientos: apply de un proc con dos parámetros
+### Ejemplo 19 — Procedimientos: apply de un proc con dos parámetros
 
 **Expresión concreta:**
 
@@ -1018,125 +864,11 @@ graph TD
   n1 -->|"cuerpo"| n3
 ```
 
-**Explicación:** `apply-exp` tiene el operador en `rator` (aquí un `proc-exp` escrito en el lugar) y los argumentos en `rands`. Los argumentos se ligan a `x` y `y` en el ambiente de la clausura. Resultado: `12`.
+**Explicación:** `apply-exp` tiene el operador en `rator` y los argumentos en `rands`. Aquí el operador es un `proc-exp`, que guarda los parámetros en `ids`, sus tipos en `tipos` (listas paralelas) y el cuerpo. Los argumentos se ligan a `x` y `y` en el ambiente de la clausura. Resultado: `12`.
 
 ---
 
-### Ejemplo 24 — Procedimientos: una referencia como argumento
-
-**Expresión concreta:**
-
-```scheme
-let duplicar = proc (r: ref(int)) set r := *(deref(r), 2) end in apply duplicar (ref(5)) end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["let-exp"]
-  n4["duplicar"]
-  n3 -->|"ids[0]"| n4
-  n5["proc-exp"]
-  n6["r"]
-  n5 -->|"ids[0]"| n6
-  n7["ref-tipo"]
-  n8["int-tipo"]
-  n7 -->|"contenido"| n8
-  n5 -->|"tipos[0]"| n7
-  n9["set-exp"]
-  n10["var-exp"]
-  n11["r"]
-  n10 -->|"id"| n11
-  n9 -->|"referencia"| n10
-  n12["prim-exp"]
-  n13["mult-prim"]
-  n12 -->|"prim"| n13
-  n14["deref-exp"]
-  n15["var-exp"]
-  n16["r"]
-  n15 -->|"id"| n16
-  n14 -->|"exp"| n15
-  n12 -->|"args[0]"| n14
-  n17["lit-exp"]
-  n18["2"]
-  n17 -->|"numero"| n18
-  n12 -->|"args[1]"| n17
-  n9 -->|"valor"| n12
-  n5 -->|"cuerpo"| n9
-  n3 -->|"exps[0]"| n5
-  n19["apply-exp"]
-  n20["var-exp"]
-  n21["duplicar"]
-  n20 -->|"id"| n21
-  n19 -->|"rator"| n20
-  n22["ref-exp"]
-  n23["lit-exp"]
-  n24["5"]
-  n23 -->|"numero"| n24
-  n22 -->|"exp"| n23
-  n19 -->|"rands[0]"| n22
-  n3 -->|"cuerpo"| n19
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** El parámetro `r` tiene el tipo `ref-tipo(int-tipo)`, que aparece como subárbol en `tipos[0]`. En `apply-exp`, `rands[0]` es un `ref-exp`: el procedimiento recibe la celda y escribe en ella con `set-exp`. Resultado: `unit`.
-
----
-
-### Ejemplo 25 — letrec: una función
-
-**Expresión concreta:**
-
-```scheme
-letrec int f (n: int) = n in apply f (1) end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["letrec-exp"]
-  n4["int-tipo"]
-  n3 -->|"tipos-ret[0]"| n4
-  n5["f"]
-  n3 -->|"nombres[0]"| n5
-  n6["lista"]
-  n3 -->|"ids-lista[0]"| n6
-  n7["n"]
-  n6 -->|"[0]"| n7
-  n8["lista"]
-  n3 -->|"tipos-lista[0]"| n8
-  n9["int-tipo"]
-  n8 -->|"[0]"| n9
-  n10["var-exp"]
-  n11["n"]
-  n10 -->|"id"| n11
-  n3 -->|"cuerpos[0]"| n10
-  n12["apply-exp"]
-  n13["var-exp"]
-  n14["f"]
-  n13 -->|"id"| n14
-  n12 -->|"rator"| n13
-  n15["lit-exp"]
-  n16["1"]
-  n15 -->|"numero"| n16
-  n12 -->|"rands[0]"| n15
-  n3 -->|"cuerpo"| n12
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** `letrec-exp` usa listas paralelas por declaración: `tipos-ret[0]` (`int-tipo`), `nombres[0]` (`f`), `ids-lista[0]` y `tipos-lista[0]` (listas con los parámetros y sus tipos) y `cuerpos[0]`. El cuerpo del letrec es el `apply-exp`. Resultado: `1`.
-
----
-
-### Ejemplo 26 — letrec: factorial recursivo
+### Ejemplo 20 — letrec: factorial recursivo
 
 **Expresión concreta:**
 
@@ -1225,11 +957,11 @@ graph TD
   n1 -->|"cuerpo"| n3
 ```
 
-**Explicación:** La llamada recursiva `apply fact (...)` está dentro de `cuerpos[0]`, en la rama `sino` del `if-exp`. El tipo declarado `int` entra al ambiente de tipos antes de chequear ese cuerpo, y eso permite la llamada. Resultado: `120`.
+**Explicación:** `letrec-exp` usa listas paralelas por declaración: `tipos-ret`, `nombres`, `ids-lista`, `tipos-lista` y `cuerpos`. La llamada recursiva `apply fact (...)` está dentro de `cuerpos[0]`, en la rama `sino` del `if-exp`. El tipo declarado `int` entra al ambiente de tipos antes de chequear ese cuerpo, y eso permite la llamada. Resultado: `120`.
 
 ---
 
-### Ejemplo 27 — letrec: recursión mutua
+### Ejemplo 21 — letrec: recursión mutua
 
 **Expresión concreta:**
 
@@ -1362,7 +1094,7 @@ graph TD
 
 ---
 
-### Ejemplo 28 — Transacciones: atomic que confirma un literal
+### Ejemplo 22 — Transacciones: atomic que confirma un literal
 
 **Expresión concreta:**
 
@@ -1395,111 +1127,7 @@ graph TD
 
 ---
 
-### Ejemplo 29 — Transacciones: atomic que confirma una escritura
-
-**Expresión concreta:**
-
-```scheme
-let c = ref(0) in atomic set c := 5 onfail (m) unit end end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["let-exp"]
-  n4["c"]
-  n3 -->|"ids[0]"| n4
-  n5["ref-exp"]
-  n6["lit-exp"]
-  n7["0"]
-  n6 -->|"numero"| n7
-  n5 -->|"exp"| n6
-  n3 -->|"exps[0]"| n5
-  n8["atomic-exp"]
-  n9["set-exp"]
-  n10["var-exp"]
-  n11["c"]
-  n10 -->|"id"| n11
-  n9 -->|"referencia"| n10
-  n12["lit-exp"]
-  n13["5"]
-  n12 -->|"numero"| n13
-  n9 -->|"valor"| n12
-  n8 -->|"cuerpo"| n9
-  n14["m"]
-  n8 -->|"id"| n14
-  n15["unit-exp"]
-  n8 -->|"manejador"| n15
-  n3 -->|"cuerpo"| n8
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** El cuerpo del `atomic-exp` es un `set-exp`. Como no hay `abort`, la escritura queda en el almacén y la entrada que el registro de la transacción había guardado se descarta. El bloque devuelve `unit`.
-
----
-
-### Ejemplo 30 — Transacciones: las lecturas ven lo tentativo
-
-**Expresión concreta:**
-
-```scheme
-let c = ref(1) in atomic begin set c := 2; deref(c) end onfail (m) -1 end end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["let-exp"]
-  n4["c"]
-  n3 -->|"ids[0]"| n4
-  n5["ref-exp"]
-  n6["lit-exp"]
-  n7["1"]
-  n6 -->|"numero"| n7
-  n5 -->|"exp"| n6
-  n3 -->|"exps[0]"| n5
-  n8["atomic-exp"]
-  n9["begin-exp"]
-  n10["set-exp"]
-  n11["var-exp"]
-  n12["c"]
-  n11 -->|"id"| n12
-  n10 -->|"referencia"| n11
-  n13["lit-exp"]
-  n14["2"]
-  n13 -->|"numero"| n14
-  n10 -->|"valor"| n13
-  n9 -->|"primera"| n10
-  n15["deref-exp"]
-  n16["var-exp"]
-  n17["c"]
-  n16 -->|"id"| n17
-  n15 -->|"exp"| n16
-  n9 -->|"resto[0]"| n15
-  n8 -->|"cuerpo"| n9
-  n18["m"]
-  n8 -->|"id"| n18
-  n19["lit-exp"]
-  n20["-1"]
-  n19 -->|"numero"| n20
-  n8 -->|"manejador"| n19
-  n3 -->|"cuerpo"| n8
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** Dentro del `begin-exp` del cuerpo, `deref-exp` lee la celda después del `set-exp` de la misma transacción y ve el valor nuevo. El manejador `-1` es `lit-exp -1`. Resultado: `2`.
-
----
-
-### Ejemplo 31 — Aborto: el manejador recibe el mensaje
+### Ejemplo 23 — Aborto: el manejador recibe el mensaje
 
 **Expresión concreta:**
 
@@ -1534,7 +1162,7 @@ graph TD
 
 ---
 
-### Ejemplo 32 — Aborto: la escritura se revierte
+### Ejemplo 24 — Aborto: la escritura se revierte
 
 **Expresión concreta:**
 
@@ -1597,56 +1225,7 @@ graph TD
 
 ---
 
-### Ejemplo 33 — Aborto: la celda creada adentro se descarta
-
-**Expresión concreta:**
-
-```scheme
-atomic let t = ref(9) in abort("descartar") end onfail (m) length(m) end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n1["un-programa"]
-  n2["lista vacia"]
-  n1 -->|"declaraciones"| n2
-  n3["atomic-exp"]
-  n4["let-exp"]
-  n5["t"]
-  n4 -->|"ids[0]"| n5
-  n6["ref-exp"]
-  n7["lit-exp"]
-  n8["9"]
-  n7 -->|"numero"| n8
-  n6 -->|"exp"| n7
-  n4 -->|"exps[0]"| n6
-  n9["abort-exp"]
-  n10["cadena-exp"]
-  n11["#quot;descartar#quot;"]
-  n10 -->|"cadena"| n11
-  n9 -->|"exp"| n10
-  n4 -->|"cuerpo"| n9
-  n3 -->|"cuerpo"| n4
-  n12["m"]
-  n3 -->|"id"| n12
-  n13["prim-exp"]
-  n14["length-prim"]
-  n13 -->|"prim"| n14
-  n15["var-exp"]
-  n16["m"]
-  n15 -->|"id"| n16
-  n13 -->|"args[0]"| n15
-  n3 -->|"manejador"| n13
-  n1 -->|"cuerpo"| n3
-```
-
-**Explicación:** El cuerpo del `atomic-exp` es un `let-exp` cuya expresión `ref-exp` reserva una celda nueva dentro de la transacción. Al abortar, esa celda deja de existir. El manejador es `length(m)` sobre el mensaje `descartar`: `9`.
-
----
-
-### Ejemplo 34 — Anidamiento: la hija aborta y la atrapa su propio manejador
+### Ejemplo 25 — Anidamiento: la hija aborta y la atrapa su propio manejador
 
 **Expresión concreta:**
 
@@ -1689,7 +1268,7 @@ graph TD
 
 ---
 
-### Ejemplo 35 — Anidamiento: un aborto en el manejador lo atrapa el padre
+### Ejemplo 26 — Anidamiento: un aborto en el manejador lo atrapa el padre
 
 **Expresión concreta:**
 
@@ -1742,7 +1321,7 @@ graph TD
 
 ---
 
-### Ejemplo 36 — Anidamiento: la hija confirma y el padre aborta
+### Ejemplo 27 — Anidamiento: la hija confirma y el padre aborta
 
 **Expresión concreta:**
 
@@ -1811,7 +1390,7 @@ graph TD
 
 ---
 
-### Ejemplo 37 — Registros: declaración y construcción
+### Ejemplo 28 — Registros: declaración y construcción
 
 **Expresión concreta:**
 
@@ -1858,7 +1437,7 @@ graph TD
 
 ---
 
-### Ejemplo 38 — Registros: acceso a un campo
+### Ejemplo 29 — Registros: acceso a un campo
 
 **Expresión concreta:**
 
@@ -1899,7 +1478,7 @@ graph TD
 
 ---
 
-### Ejemplo 39 — Registros: un campo mutable
+### Ejemplo 30 — Registros: un campo mutable
 
 **Expresión concreta:**
 
@@ -1958,7 +1537,7 @@ graph TD
 
 ---
 
-### Ejemplo 40 — Tipos: anotaciones de tipo compuestas
+### Ejemplo 31 — Tipos: anotaciones de tipo compuestas
 
 **Expresión concreta:**
 
@@ -1997,7 +1576,7 @@ graph TD
 
 ---
 
-### Ejemplo 41 — Tipos: programa que el chequeador rechaza (anexo 9)
+### Ejemplo 32 — Tipos: programa que el chequeador rechaza (anexo 9)
 
 **Expresión concreta:**
 
@@ -2036,7 +1615,7 @@ graph TD
 
 ---
 
-### Ejemplo 42 — Tipos: deref de algo que no es una referencia
+### Ejemplo 33 — Tipos: deref de algo que no es una referencia
 
 **Expresión concreta:**
 
@@ -2224,57 +1803,6 @@ end
 
 Cada `atomic` apila su propia transacción con su límite y su registro.
 
-**Antes de los bloques:**
-
-```mermaid
-graph LR
-  subgraph almacen_a0 [Almacén al entrar]
-    a0["0: 1 (a)"]
-    a1["1: 1 (b)"]
-  end
-```
-
-**Dentro de la hija, antes del aborto:**
-
-```mermaid
-graph LR
-  subgraph almacen_a1 [Almacén]
-    f0["0: 2 (a)"]
-    f1["1: 99 (b)"]
-  end
-  subgraph registro_padre [Registro del padre]
-    p0["0 → 1"]
-  end
-  subgraph registro_hija [Registro de la hija]
-    h1["1 → 1"]
-  end
-  classDef nuevo fill:#fff3cd,stroke:#b8860b;
-  class f0,f1 nuevo;
-```
-
-**Después del aborto de la hija:**
-
-```mermaid
-graph LR
-  subgraph almacen_a2 [Almacén]
-    g0["0: 2 (a)"]
-    g1["1: 1 (b)"]
-  end
-  subgraph registro_padre2 [Registro del padre]
-    q0["0 → 1"]
-  end
-```
-
-**Al confirmar el padre:**
-
-```mermaid
-graph LR
-  subgraph almacen_a3 [Almacén final]
-    k0["0: 2 (a)"]
-    k1["1: 11 (b)"]
-  end
-```
-
 **Traza:** el padre registra `0 → 1` al escribir `a := 2`. La hija abre su
 propia transacción y registra `1 → 1` al escribir `b := 99`. El `abort` de
 la hija revierte solo su registro: `b` vuelve a 1 y la escritura del padre
@@ -2287,7 +1815,7 @@ se descarta y el almacén queda con `a = 2`, `b = 11`. La consola muestra
 Si una hija confirma, su registro pasa al padre (solo las celdas que ya
 existían al abrir el padre y que el padre no tenía registradas), y por eso
 un aborto posterior del padre deshace también lo que la hija confirmó
-(ejemplo 36). Lo que escribe `print` no forma parte del almacén y no se
+(ejemplo 27). Lo que escribe `print` no forma parte del almacén y no se
 revierte (anexo, ejemplo 8).
 
 ---
