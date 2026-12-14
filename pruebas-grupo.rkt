@@ -234,6 +234,46 @@
 (prueba-rechazo "un error de ejecucion no lo atrapa onfail"
                 "atomic /(1, 0) onfail (m) 0 end")
 
+;; Division entre flotantes: es la division real, no la entera.
+(prueba "division de flotantes con valores enteros"
+        "/(5.0, 2.0)"
+        "2.5")
+(prueba "division de flotantes"
+        "/(7.5, 2.5)"
+        "3.0")
+(prueba "division entera"
+        "/(7, 2)"
+        "3")
+
+;; to-number tiene tipo (string -> int) y acepta cualquier cadena.
+(prueba-tipo "tipo de to-number"
+             "proc (s: string) to-number(s) end"
+             "(string -> int)")
+(prueba "to-number sobre un parametro"
+        "let f = proc (s: string) +(to-number(s), 1) end in apply f (\"41\") end"
+        "42")
+(prueba "to-number sobre el contenido de una celda"
+        "let r = ref(\"-7\") in to-number(deref(r)) end"
+        "-7")
+(prueba-rechazo "to-number rechaza un texto que no es entero"
+                "to-number(\"2.5\")")
+(prueba-rechazo "to-number rechaza una fraccion"
+                "to-number(\"1/2\")")
+(prueba-rechazo "to-number rechaza la notacion de Racket"
+                "to-number(\"#x10\")")
+(prueba-rechazo "to-number con un argumento que no es cadena"
+                "to-number(5)")
+
+;; El tipo de abort solo es comodin donde no se guarda un valor.
+(prueba "ramas: un procedimiento normal y uno que aborta"
+        "let f = if true then proc () 5 end else proc () abort(\"x\") end end in +(apply f (), 1) end"
+        "6")
+(prueba-rechazo "una referencia a un procedimiento que aborta no recibe otro"
+                "let g = ref(proc () abort(\"x\") end) in begin set g := proc () 5 end; concat(apply deref(g) (), \"a\") end end")
+(prueba "un procedimiento que aborta sirve donde se espera ( -> int)"
+        "let r = ref(proc () 1 end) in begin set r := proc () abort(\"x\") end; atomic +(apply deref(r) (), 1) onfail (m) length(m) end end end"
+        "1")
+
 ;;; ==========================================================
 ;;; Resumen
 ;;; ==========================================================

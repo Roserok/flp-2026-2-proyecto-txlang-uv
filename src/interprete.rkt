@@ -128,9 +128,11 @@
 
         (if (and (eq? nombre '/) (= b 0))
             (eopl:error nombre "Division por cero")
+            ;; integer? es verdadero para 5.0; exact? distingue los
+            ;; enteros de los flotantes, que van por la division real.
             (if (and (eq? nombre '/)
-                     (integer? a)
-                     (integer? b))
+                     (integer? a) (exact? a)
+                     (integer? b) (exact? b))
                 (num-val (quotient a b))
                 (num-val (operacion a b))))))))
 
@@ -218,6 +220,31 @@
 
 
 ;; ---------------------------------------------------------
+;; to-number tiene tipo (string -> int): solo acepta un signo
+;; opcional seguido de digitos decimales. Asi se rechazan textos
+;; que string->number de Racket aceptaria, como "1/2", "#x10" o
+;; "2.5", y el valor siempre es del tipo que fijo el chequeador.
+
+(define solo-digitos?
+  (lambda (caracteres)
+    (and (not (null? caracteres))
+         (letrec ((todos
+                   (lambda (cs)
+                     (or (null? cs)
+                         (and (char<=? #\0 (car cs) #\9)
+                              (todos (cdr cs)))))))
+           (todos caracteres)))))
+
+(define texto-entero?
+  (lambda (texto)
+    (let ((caracteres (string->list texto)))
+      (if (and (not (null? caracteres))
+               (char=? (car caracteres) #\-))
+          (solo-digitos? (cdr caracteres))
+          (solo-digitos? caracteres)))))
+
+
+;; ---------------------------------------------------------
 ;; 10. Primitivas
 
 (define aplicar-primitiva
@@ -242,8 +269,8 @@
           (verificar-aridad '% argumentos 2)
           (let ((a (expval->num (car argumentos)))
                 (b (expval->num (cadr argumentos))))
-            (if (or (not (integer? a))
-                    (not (integer? b)))
+            (if (or (not (and (integer? a) (exact? a)))
+                    (not (and (integer? b) (exact? b))))
                 (eopl:error '% "Se requieren enteros")
                 (if (= b 0)
                     (eopl:error '% "Division por cero")
@@ -313,14 +340,13 @@
       (to-number-prim ()
         (begin
           (verificar-aridad 'to-number argumentos 1)
-          (let ((resultado
-                 (string->number
-                  (expval->string (car argumentos)))))
-            (if resultado
-                (num-val resultado)
+          (let ((texto (expval->string (car argumentos))))
+            (if (texto-entero? texto)
+                (num-val (string->number texto))
                 (eopl:error
                  'to-number
-                 "No se puede convertir el texto a numero")))))
+                 "Se esperaba el texto de un entero y se encontro ~s"
+                 texto)))))
 
       (print-prim ()
         (begin

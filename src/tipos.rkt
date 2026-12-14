@@ -15,7 +15,7 @@
 
 (define-datatype ambiente-tipos ambiente-tipos?
   (amb-tipos-vacio)
-  (amb-tipos-extendido (ids list?) (tipos list?) (cadenas list?) (amb ambiente-tipos?)))
+  (amb-tipos-extendido (ids list?) (tipos list?) (amb ambiente-tipos?)))
 
 (define posicion-tipo
   (lambda (id ids)
@@ -28,7 +28,7 @@
 (define extender-amb-tipos
   (lambda (ids tipos amb)
     (if (= (length ids) (length tipos))
-        (amb-tipos-extendido ids tipos (map (lambda (id) #f) ids) amb)
+        (amb-tipos-extendido ids tipos amb)
         (eopl:error 'extender-amb-tipos
                     "La cantidad de identificadores y tipos no coincide"))))
 
@@ -37,7 +37,7 @@
     (cases ambiente-tipos amb
       (amb-tipos-vacio ()
         (eopl:error 'buscar-tipo "Identificador sin tipo: ~s" id))
-      (amb-tipos-extendido (ids tipos cadenas anterior)
+      (amb-tipos-extendido (ids tipos anterior)
         (let ((p (posicion-tipo id ids)))
           (if p (list-ref tipos p) (buscar-tipo anterior id)))))))
 
@@ -72,9 +72,13 @@
            (lista-tipos-iguales? (cdr unos) (cdr otros)))
           (else #f))))
 
+;; Igualdad estructural exacta. El marcador de abort solo es igual a si
+;; mismo: dentro de ref(T) o de los parametros de un procedimiento no
+;; actua como comodin, porque ahi un valor si se guarda o se recibe.
 (define tipo-igual?
   (lambda (uno otro)
-    (cond ((or (tipo-aborto? uno) (tipo-aborto? otro)) #t)
+    (cond ((or (tipo-aborto? uno) (tipo-aborto? otro))
+           (and (tipo-aborto? uno) (tipo-aborto? otro)))
           (else
            (cases tipo uno
              (int-tipo () (cases tipo otro (int-tipo () #t) (else #f)))
@@ -100,17 +104,36 @@
     (if (tipo-aborto? t) #t
         (cases tipo t (int-tipo () #t) (float-tipo () #t) (else #f)))))
 
+;; Un valor de tipo encontrado puede usarse donde se espera el tipo
+;; esperado. abort(E) no regresa, asi que sirve donde se espere cualquier
+;; tipo, y un procedimiento que siempre aborta sirve donde se espere un
+;; procedimiento con los mismos parametros y cualquier resultado. En ref(T)
+;; la comparacion es exacta: por una referencia tambien se escribe.
+(define tipo-compatible?
+  (lambda (encontrado esperado)
+    (cond ((tipo-aborto? encontrado) #t)
+          ((tipo-aborto? esperado) #f)
+          (else
+           (cases tipo encontrado
+             (proc-tipo (args resultado)
+               (cases tipo esperado
+                 (proc-tipo (otros otro-resultado)
+                   (and (lista-tipos-iguales? args otros)
+                        (tipo-compatible? resultado otro-resultado)))
+                 (else #f)))
+             (else (tipo-igual? encontrado esperado)))))))
+
 (define exigir-tipo
   (lambda (encontrado esperado quien)
-    (if (tipo-igual? encontrado esperado) esperado
+    (if (tipo-compatible? encontrado esperado) esperado
         (eopl:error quien "Se esperaba tipo ~a y se encontro ~a"
                     (tipo->texto esperado) (tipo->texto encontrado)))))
 
+;; Tipo comun de dos ramas: el mas informativo de los dos.
 (define unificar-tipos
   (lambda (uno otro quien)
-    (cond ((tipo-aborto? uno) otro)
-          ((tipo-aborto? otro) uno)
-          ((tipo-igual? uno otro) uno)
+    (cond ((tipo-compatible? uno otro) otro)
+          ((tipo-compatible? otro uno) uno)
           (else (eopl:error quien "Se esperaba tipo ~a y se encontro ~a"
                             (tipo->texto uno) (tipo->texto otro))))))
 
@@ -213,50 +236,14 @@
              (eopl:error nombre "Se esperaba tipo numerico y se encontro ~a"
                          (tipo->texto otro)))
             ((tipo-aborto? uno) otro)
+            ((tipo-aborto? otro) uno)
             ((tipo-igual? uno otro) uno)
             (else (eopl:error nombre
                               "Los operandos numericos deben tener el mismo tipo: ~a y ~a"
                               (tipo->texto uno) (tipo->texto otro)))))))
 
-;; Solo se conserva texto conocido estaticamente. Una ligadura nueva
-;; oculta la anterior incluso si su contenido no es conocido.
-(define buscar-cadena
-  (lambda (amb id)
-    (cases ambiente-tipos amb
-      (amb-tipos-vacio () #f)
-      (amb-tipos-extendido (ids tipos cadenas anterior)
-        (let ((p (posicion-tipo id ids)))
-          (if p (list-ref cadenas p) (buscar-cadena anterior id)))))))
-
-(define cadena-estatica
-  (lambda (exp amb)
-    (cases expresion exp
-      (cadena-exp (s) (texto-de-cadena s))
-      (var-exp (id) (buscar-cadena amb id))
-      (prim-exp (op args)
-        (cases primitiva op
-          (concat-prim ()
-            (let ((a (cadena-estatica (car args) amb))
-                  (b (cadena-estatica (cadr args) amb)))
-              (and a b (string-append a b))))
-          (else #f)))
-      (else #f))))
-
-(define tipo-conversion
-  (lambda (exp amb)
-    (let* ((texto (cadena-estatica exp amb))
-           (n (and texto (string->number texto))))
-      (cond
-        ((not texto)
-         (eopl:error 'to-number
-                     "Se esperaba una cadena numerica conocida y se encontro string de contenido indeterminado"))
-        ((not (real? n))
-         (eopl:error 'to-number "Se esperaba int o float y se encontro ~s" texto))
-        ((and (integer? n) (exact? n)) (int-tipo))
-        (else (float-tipo))))))
-
 (define tipo-de-primitiva
-  (lambda (prim args expresiones amb)
+  (lambda (prim args)
     (cases primitiva prim
       (suma-prim () (begin (exigir-aridad '+ args 2) (tipo-numerico-binario '+ args)))
       (resta-prim () (begin (exigir-aridad '- args 2) (tipo-numerico-binario '- args)))
@@ -288,9 +275,11 @@
                               (exigir-tipo (car args) (string-tipo) 'length) (int-tipo)))
       (to-string-prim () (begin (exigir-aridad 'to-string args 1) (string-tipo)))
       (to-number-prim () (begin (exigir-aridad 'to-number args 1)
+                                 ;; (string -> int): el tipo no depende del
+                                 ;; contenido de la cadena, que el chequeador
+                                 ;; no conoce porque no consulta el almacen.
                                  (exigir-tipo (car args) (string-tipo) 'to-number)
-                                 (if (tipo-aborto? (car args)) tipo-aborto
-                                     (tipo-conversion (car expresiones) amb))))
+                                 (int-tipo)))
       (print-prim () (begin (exigir-aridad 'print args 1) (unit-tipo))))))
 
 (define tipo-de-secuencia
@@ -385,8 +374,7 @@
       (let-exp (ids exps cuerpo)
         (let ((tipos (tipos-de-expresiones exps amb registros)))
           ;; Todas las ligaduras de let se analizan en el ambiente exterior.
-          (let* ((cadenas (map (lambda (e) (cadena-estatica e amb)) exps))
-                 (local (amb-tipos-extendido ids tipos cadenas amb))
+          (let* ((local (extender-amb-tipos ids tipos amb))
                  (resultado (tipo-de-expresion cuerpo local registros)))
             (if (hay-aborto? tipos) tipo-aborto resultado))))
       (ref-exp (e) (let ((t (tipo-de-expresion e amb registros)))
@@ -418,7 +406,7 @@
                (tipo-de-expresion cuerpo amb registros) (unit-tipo)))
       (prim-exp (prim args)
         (let* ((tipos (tipos-de-expresiones args amb registros))
-               (resultado (tipo-de-primitiva prim tipos args amb)))
+               (resultado (tipo-de-primitiva prim tipos)))
           (if (hay-aborto? tipos) tipo-aborto resultado)))
       (proc-exp (ids tipos cuerpo)
         (begin (validar-tipos-declarados! tipos registros)
