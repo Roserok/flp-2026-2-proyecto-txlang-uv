@@ -1,5 +1,6 @@
 #lang eopl
-;Autores: Maria Fernanda Betancourt Montoya 2459510
+;Autores: Oliver De Jesus Arboleda Baez 2459684, Maria Fernanda Betancourt Montoya 2459510, Kevin Andres Rosero Romo 2459554
+
 
 (require "interprete-txlang.rkt")
 (require (only-in racket/base with-handlers exn:fail? exn-message))
