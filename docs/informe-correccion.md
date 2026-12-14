@@ -343,13 +343,8 @@ especificación.
 **Especificación.**
 
 - **Tipo:** `ejecutar-while : expresion × expresion × ambiente -> expval`
-- **Pre-condición:** la prueba produce un booleano en todo almacén
-  alcanzado (lo garantiza el chequeador: regla de `while`).
-- **Post-condición:** si $T(\sigma)$ es el almacén que deja evaluar el
-  cuerpo en $\sigma$ y $B(\sigma)$ el valor de la prueba en $\sigma$,
-  y $k$ es el menor natural con $B(T^k(\sigma_0)) = \text{false}$,
-  entonces el ciclo termina con almacén $T^k(\sigma_0)$ y devuelve
-  `unit-val`. Si no existe tal $k$, no termina.
+- **Pre-condición:** La condición tiene tipo booleano o de aborto. El estado inicial incluye almacén, pilas y salida.
+- **Post-condición:** Al primer resultado falso devuelve unit con el estado dejado por esa última prueba. El aborto, el error o la divergencia de una evaluación interrumpen el recorrido normal.
 
 **Código.**
 
@@ -363,43 +358,41 @@ especificación.
         (unit-val))))
 ```
 
-**Estrategia de demostración:** iteración con invariante. La llamada
-recursiva está en posición de cola, así que Racket la ejecuta como un
-ciclo: el estado es el almacén.
-
-- **Estado:** $s = (\sigma, j)$, el almacén y el número de vueltas
-  hechas.
-- **Estado inicial:** $s_0 = (\sigma_0, 0)$.
-- **Estado final:** $\text{es-final?}(\sigma, j) \equiv B(\sigma) = \text{false}$.
-- **Transformación:** $\text{transformar}(\sigma, j) = (T(\sigma), j+1)$.
-- **Invariante:** $\text{Inv}(\sigma, j) \equiv \sigma = T^j(\sigma_0) \land \forall i < j : B(T^i(\sigma_0)) = \text{true}$.
+**Estrategia de demostración:** iteración con invariante sobre el estado de cada vuelta.
 
 **Demostración.**
 
-1. $\text{Inv}(s_0)$: $\sigma_0 = T^0(\sigma_0)$ y no hay $i < 0$.
-2. Si $\text{Inv}(\sigma, j)$ y $B(\sigma) = \text{true}$, el `begin`
-   evalúa el cuerpo y deja $T(\sigma) = T^{j+1}(\sigma_0)$; además
-   $B(T^j(\sigma_0)) = \text{true}$, así que
-   $\text{Inv}(T(\sigma), j+1)$.
-3. Si $\text{Inv}(\sigma, j)$ y $B(\sigma) = \text{false}$, $j$ es el
-   menor natural con prueba falsa (todas las anteriores fueron
-   verdaderas), se devuelve `unit-val` y el almacén es
-   $T^j(\sigma_0)$, como dice la postcondición.
-4. **Terminación.** No es una propiedad de la función sino del
-   programa: `while` permite ciclos infinitos (`while true do unit
-   end`). El argumento es: si existe una cota
-   $\mu : \text{Almacén} \to \mathbb{N}$ tal que
-   $B(\sigma) = \text{true} \Rightarrow \mu(T(\sigma)) < \mu(\sigma)$,
-   el ciclo termina en a lo sumo $\mu(\sigma_0) + 1$ evaluaciones de
-   la prueba. Ejemplo: para
-   `while <(deref(i), 5) do set i := +(deref(i), 1) end`, con
-   $\mu(\sigma) = \max(0,\, 5 - \sigma(i))$, cada vuelta suma 1 a
-   $\sigma(i)$, así que $\mu$ baja en 1 mientras la prueba sea
-   verdadera; el programa termina con $\sigma(i) = 5$, como muestra la
-   prueba correspondiente de `pruebas-txlang.rkt`.
+Sea $P(s)=(b,s')$ la evaluación normal de la prueba y $C(s')$ el estado después del cuerpo.
+El estado $s_j$ corresponde al comienzo de la prueba tras $j$ vueltas
+completas. El invariante es
 
-**Conclusión:** `ejecutar-while` es parcialmente correcta para todo
-programa, y totalmente correcta cuando existe la cota $\mu$.
+$$
+\operatorname{Inv}(j,s)\equiv s=s_j \land
+\forall i<j,\ \exists s'_i:\ P(s_i)=(\mathrm{true},s'_i)
+\land C(s'_i)=s_{i+1}.
+$$
+
+- **Caso base.** Con $j=0$ el estado es $s_0$ y no hay pruebas anteriores.
+- **Salida.** Si $P(s_j)=(\mathrm{false},s'_j)$ se devuelve `unit` en
+  $s'_j$, conservando incluso los efectos de la última condición.
+- **Paso inductivo.** Si $P(s_j)=(\mathrm{true},s'_j)$, el cuerpo parte
+  de $s'_j$ y la llamada recursiva recibe $s_{j+1}=C(s'_j)$. Se conserva
+  el invariante. Si una evaluación aborta o falla, no se inicia la
+  siguiente vuelta.
+- **Terminación.** Si cada evaluación requerida termina normalmente y
+  existe $\mu(s_j)\in\mathbb N$ tal que $\mu(s_{j+1})<\mu(s_j)$ en cada
+  vuelta, solo puede haber un número finito de vueltas. En la prueba de
+  `pruebas-txlang.rkt` con `c` inicializada en 0 y límite 3, la medida
+  $\mu(s)=\max(0,3-\sigma(\ell_c))$ disminuye en uno por vuelta. Al
+  terminar, la celda contiene 3.
+
+Por ejemplo, en `while begin set x := 1; false end do unit end`, con
+`x` ligada a una referencia entera, la condición deja 1 en la celda
+aunque el cuerpo se ejecute cero veces.
+
+**Conclusión:** el ciclo es parcialmente correcto. Bajo las hipótesis
+de terminación anteriores devuelve `unit` al encontrar la primera
+prueba falsa.
 
 ---
 
@@ -824,6 +817,504 @@ comparaciones del chequeador.
 
 ---
 
+### 2.11 Corrección de `scan&parse`
+
+**Especificación.**
+
+- **Tipo:** `scan&parse : string -> programa`
+- **Pre-condición:** Texto fuente finito.
+- **Post-condición:** Acepta las producciones de TxLang-UV con sus cardinalidades y devuelve el AST correspondiente.
+
+**Código.**
+
+```racket
+(define scan&parse
+  (lambda (texto)
+    (validar-programa-forma! (scan&parse/sllgen texto))))
+```
+
+**Estrategia de demostración:** inducción sobre las producciones de la gramática y
+comprobación de las listas que deben tener al menos un elemento.
+
+**Demostración.**
+
+- **Caso base.** Para el texto `42`, el analizador reconoce un entero,
+  construye `lit-exp` y lo incluye en `un-programa` sin declaraciones.
+  La validación no modifica el árbol.
+- **Caso inductivo.** Si los hijos de una producción se reconocen
+  correctamente, SLLGEN los entrega al constructor de esa producción
+  en el orden de la gramática. La validación recorre las declaraciones
+  y el cuerpo. Rechaza listas obligatorias vacías en `record`, `new`,
+  `let`, `letrec` y las primitivas, incluso en expresiones anidadas.
+  Por ejemplo, `record P {} unit` se rechaza antes del chequeo de tipos.
+- **Terminación.** El analizador consume tokens de una entrada finita.
+  La gramática no tiene recursión izquierda y la validación desciende
+  por subárboles propios o consume elementos de listas finitas.
+
+**Conclusión:** `scan&parse` devuelve el árbol de la entrada admitida
+o señala el error sin evaluar el programa.
+
+---
+
+### 2.12 Corrección de `unparse`
+
+**Especificación.**
+
+- **Tipo:** `unparse : programa -> string`
+- **Pre-condición:** AST aceptado por el parser con literales de representación finita.
+- **Post-condición:** El texto reconstruido satisface $\operatorname{scan\&parse}(\operatorname{unparse}(a))=a$.
+
+**Código.**
+
+```racket
+(define unparse
+  (lambda (pgm)
+    (cases programa pgm
+      (un-programa (decls cuerpo)
+        (unir-con
+         (append
+          (map unparse-decl-registro decls)
+          (list (unparse-expresion cuerpo)))
+         "\n")))))
+```
+
+**Estrategia de demostración:** inducción estructural sobre el programa y sus
+subárboles. Sea $U$ la reconstrucción y $P$ el análisis sintáctico.
+
+**Demostración.**
+
+- **Caso base.** Sin declaraciones y con un literal como cuerpo, la
+  lista que recibe `unir-con` contiene solo el texto del literal.
+  Al analizarlo se recuperan el constructor y el valor originales.
+- **Caso inductivo.** Supóngase que $P$ recupera cada subárbol a
+  partir de su texto en la posición gramatical correspondiente.
+  `unparse-decl-registro` conserva nombres, campos y tipos. En el cuerpo,
+  `unparse-expresion` repone los delimitadores de cada constructor y
+  conserva el orden de sus operandos. Por ejemplo, en `atomic` separa
+  cuerpo y manejador con `onfail` y conserva el identificador ligado.
+  El salto de línea entre declaraciones y cuerpo separa los tokens
+  sin añadir nodos. Se recuperan así la misma lista y el mismo cuerpo.
+- **Terminación.** Se recorre una lista finita de declaraciones.
+  Cada invocación recursiva de las funciones de impresión consume un
+  elemento de una lista o trabaja con un subárbol de menor tamaño.
+
+**Conclusión:** $P(U(a))=a$ para los árboles de la precondición. La
+igualdad es estructural y admite cambios en espacios y comentarios.
+
+---
+
+### 2.13 Corrección de `value-of`
+
+**Especificación.**
+
+- **Tipo:** `value-of : expresion × ambiente -> expval`
+- **Pre-condición:** Expresión validada, ambiente concordante y almacén bien formado.
+- **Post-condición:** En toda evaluación normal produce el valor y los efectos de la semántica de TxLang-UV.
+
+**Código.**
+
+```racket
+(define value-of
+  (lambda (exp amb)
+
+    (cases expresion exp
+
+      ;; Literales
+      (lit-exp (n)
+        (num-val n))
+
+      (flot-exp (n)
+        (num-val n))
+
+      (cadena-exp (c)
+        (string-val (texto-de-cadena c)))
+
+      (car-exp (c)
+        (char-val (caracter-de-token c)))
+
+      (true-exp ()
+        (bool-val #t))
+
+      (false-exp ()
+        (bool-val #f))
+
+      (unit-exp ()
+        (unit-val))
+
+
+      ;; Variables
+      (var-exp (id)
+        (buscar-amb amb id))
+
+
+      ;; Ligaduras let
+      (let-exp (ids exps cuerpo)
+        (value-of
+         cuerpo
+         (extender-amb
+          ids
+          (evaluar-lista exps amb)
+          amb)))
+
+
+      ;; Referencias
+      (ref-exp (e)
+        (ref-val
+         (nuevo-ref (value-of e amb))))
+
+      (deref-exp (e)
+        (obtener-ref
+         (expval->ref (value-of e amb))))
+
+      (set-exp (e1 e2)
+        (let ((referencia
+               (expval->ref (value-of e1 amb)))
+              (valor
+               (value-of e2 amb)))
+          (begin
+            (actualizar-ref! referencia valor)
+            (unit-val))))
+
+
+      ;; Secuenciacion
+      (begin-exp (primera resto)
+        (evaluar-secuencia
+         (cons primera resto)
+         amb))
+
+
+      ;; Condicional
+      (if-exp (prueba rama-then elif-pruebas elif-ramas rama-else)
+        (if (prueba->bool (value-of prueba amb) 'if)
+            (value-of rama-then amb)
+            (evaluar-elifs
+             elif-pruebas
+             elif-ramas
+             rama-else
+             amb)))
+
+
+      ;; Ciclo
+      (while-exp (prueba cuerpo)
+        (ejecutar-while prueba cuerpo amb))
+
+
+      ;; Primitivas
+      (prim-exp (prim argumentos)
+        (aplicar-primitiva
+         prim
+         (evaluar-lista argumentos amb)))
+
+
+      ;; Procedimientos
+      (proc-exp (ids tipos cuerpo)
+        (proc-val ids cuerpo amb))
+
+
+      ;; Aplicacion
+      (apply-exp (rator rands)
+        (let ((funcion (value-of rator amb))
+              (argumentos (evaluar-lista rands amb)))
+          (aplicar-proc funcion argumentos)))
+
+
+      ;; Recursion
+      (letrec-exp (tipos-ret nombres ids-lista tipos-lista cuerpos cuerpo)
+        (value-of
+         cuerpo
+         (extender-amb-rec
+          nombres
+          ids-lista
+          cuerpos
+          amb)))
+
+
+;; Transacciones
+      (atomic-exp (cuerpo manejador-id manejador)
+        (evaluar-atomic cuerpo manejador-id manejador amb))
+
+      (abort-exp (e)
+        (ejecutar-abort (value-of e amb)))
+
+
+      ;; Registros
+      (new-exp (nombre campos valores)
+        (registro-val nombre campos (evaluar-lista valores amb)))
+
+      (field-exp (e campo)
+        (expval->campo (value-of e amb) campo)))))
+```
+
+**Estrategia de demostración:** inducción sobre la altura de una derivación finita
+de evaluación. Escribimos $\langle e,\rho,s\rangle\Downarrow(v,s')$
+cuando la expresión devuelve $v$ y transforma el estado $s$ en $s'$.
+
+**Demostración.**
+
+- **Caso base.** Los literales crean el valor de su variante, una
+  variable obtiene la ligadura visible por 2.1 y `proc` conserva el
+  ambiente de definición sin ejecutar el cuerpo. El estado no cambia.
+- **Caso inductivo.** Cada subevaluación realizada tiene una derivación
+  de menor altura. Aplicamos la hipótesis al estado que recibe cada una.
+  - En `let` los valores se obtienen en el ambiente exterior antes de
+    extenderlo. `letrec` instala las funciones en un marco común.
+    `apply` extiende el ambiente capturado con los argumentos evaluados.
+  - `begin` conserva el último valor. `if` y `elif` seleccionan la
+    primera rama verdadera o la alternativa. `while` sigue el invariante
+    de 2.4. Las primitivas reciben los valores obtenidos en orden.
+  - `ref` reserva una posición, `deref` lee su contenido y `set` lo
+    actualiza y devuelve `unit`. `new` asocia cada nombre con el valor
+    del mismo índice y `field` recupera ese valor por nombre.
+  - `atomic` confirma o ejecuta el manejador tras la reversión. `abort`
+    interrumpe las subevaluaciones pendientes según 2.14 y 2.15.
+- **Terminación.** Las listas y subárboles son finitos. La aplicación
+  recursiva puede volver al mismo cuerpo y un ciclo puede repetir su
+  prueba. Para garantizar el retorno se requiere además que las llamadas
+  y las iteraciones terminen, por ejemplo mediante una medida natural
+  estrictamente decreciente.
+
+**Conclusión:** `value-of` es parcialmente correcta. En cada retorno
+normal produce el valor y el estado final de la derivación.
+
+---
+
+### 2.14 Corrección de `evaluar-atomic`
+
+**Especificación.**
+
+- **Tipo:** `evaluar-atomic : Exp × Id × expresion × ambiente -> expval`
+- **Pre-condición:** Pilas sincronizadas y cuerpo y manejador de tipos compatibles.
+- **Post-condición:** Devuelve el valor del cuerpo al confirmar o el valor del manejador tras revertir.
+
+**Código.**
+
+```racket
+(define evaluar-atomic
+  (lambda (cuerpo manejador-id manejador amb)
+    (let ((resultado
+           (call-with-current-continuation
+            (lambda (escape)
+              (begin
+                (abrir-transaccion!)
+                (set! pila-escapes (cons escape pila-escapes))
+                (let ((valor (value-of cuerpo amb)))
+                  (begin
+                    (set! pila-escapes (cdr pila-escapes))
+                    (confirmar-transaccion!)
+                    (cuerpo-terminado valor))))))))
+      (cases resultado-atomic resultado
+        (cuerpo-terminado (valor) valor)
+        (cuerpo-abortado (mensaje)
+          (value-of
+           manejador
+           (extender-amb (list manejador-id)
+                         (list (string-val mensaje))
+                         amb)))))))
+```
+
+**Estrategia de demostración:** análisis de las dos salidas del cuerpo y aplicación
+del invariante transaccional de 3.3.
+
+**Demostración.**
+
+- **Confirmación.** Al entrar se abre un marco y se apila su
+  continuación. Si el cuerpo devuelve $v$, se retira la continuación,
+  se confirma el marco y `cuerpo-terminado` conserva $v$. El manejador
+  no se evalúa. Si existe un padre, la herencia de 2.8 conserva los
+  datos que necesitaría para revertir.
+- **Aborto.** La continuación recibe `cuerpo-abortado` con el mensaje
+  después de la reversión de 2.15. Si $\sigma_0$ era el almacén de
+  entrada, el manejador empieza en $\sigma_0$ y en el ambiente
+  $\rho[m\mapsto\texttt{string-val}(mensaje)]$. Su resultado determina
+  el del bloque. Si vuelve a abortar, el escape de la hija ya salió de
+  la pila. Un error ordinario no activa `onfail`.
+- **Terminación.** Cada apertura y cierre opera sobre pilas y diarios
+  finitos. El bloque devuelve un valor si el cuerpo termina normalmente
+  o si aborta y su manejador termina normalmente.
+
+**Conclusión:** `evaluar-atomic` conserva las escrituras al confirmar
+y restaura el estado de entrada antes de ejecutar el manejador al abortar.
+
+---
+
+### 2.15 Corrección de `ejecutar-abort`
+
+**Especificación.**
+
+- **Tipo:** `ejecutar-abort : expval -> sin retorno normal`
+- **Pre-condición:** Mensaje evaluado y pilas sincronizadas.
+- **Post-condición:** Interrumpe el cuerpo activo más interno o informa de un aborto fuera de bloque.
+
+**Código.**
+
+```racket
+(define ejecutar-abort
+  (lambda (valor)
+    (let ((mensaje (expval->string valor)))
+      (if (or (null? pila-escapes) (not (en-transaccion?)))
+          (eopl:error
+           'abort
+           "abort fuera de un bloque atomic: ~a"
+           mensaje)
+          (let ((escape (car pila-escapes)))
+            (begin
+              (set! pila-escapes (cdr pila-escapes))
+              (revertir-transaccion!)
+              (escape (cuerpo-abortado mensaje))))))))
+```
+
+**Estrategia de demostración:** análisis por casos según la existencia del marco
+activo y la correspondencia entre ambas pilas.
+
+**Demostración.**
+
+- **Sin bloque activo.** El extractor exige una cadena. Si la pila
+  de escapes está vacía o no hay transacción, `eopl:error` detiene la
+  evaluación sin intentar extraer una cima inexistente.
+- **Con bloque activo.** Por el lema de 3.3, el primer escape pertenece
+  al último marco abierto. Se guarda ese escape, se desapila y se
+  revierte el marco. Por 2.9 y 3.3, el almacén recupera las celdas y
+  el tamaño de entrada. La invocación de la continuación con
+  `cuerpo-abortado` transfiere el mensaje a ese bloque y omite el resto
+  del cuerpo. En una pila de profundidad $d>0$ quedan $d-1$ marcos.
+- **Terminación.** La extracción es directa y la reversión consume una
+  bitácora y un intervalo finitos. La función termina su intervención
+  con un error o un salto. La ejecución del manejador corresponde a 2.14.
+
+**Conclusión:** `ejecutar-abort` nunca retorna un valor al punto que
+solicitó el aborto.
+
+---
+
+### 2.16 Corrección de `tipo-de-expresion`
+
+**Especificación.**
+
+- **Tipo:** `tipo-de-expresion : expresion × ambiente-tipos × (list-of decl-registro) -> tipo`
+- **Pre-condición:** Árbol finito con declaraciones válidas.
+- **Post-condición:** Asigna el tipo según las reglas de 3.6 o informa la infracción sin ejecutar el programa.
+
+**Código.**
+
+```racket
+(define tipo-de-expresion
+  (lambda (exp amb registros)
+    (cases expresion exp
+      (lit-exp (n) (int-tipo)) (flot-exp (n) (float-tipo))
+      (cadena-exp (c) (string-tipo)) (car-exp (c) (char-tipo))
+      (true-exp () (bool-tipo)) (false-exp () (bool-tipo))
+      (unit-exp () (unit-tipo)) (var-exp (id) (buscar-tipo amb id))
+      (let-exp (ids exps cuerpo)
+        (let ((tipos (tipos-de-expresiones exps amb registros)))
+          (let* ((local (extender-amb-tipos ids tipos amb))
+                 (resultado (tipo-de-expresion cuerpo local registros)))
+            (if (hay-aborto? tipos) tipo-aborto resultado))))
+      (ref-exp (e) (let ((t (tipo-de-expresion e amb registros)))
+                     (if (tipo-aborto? t) tipo-aborto (ref-tipo t))))
+      (deref-exp (e)
+        (let ((t (tipo-de-expresion e amb registros)))
+          (if (tipo-aborto? t) tipo-aborto
+              (cases tipo t
+                (ref-tipo (contenido) contenido)
+                (else (eopl:error 'deref "Se esperaba tipo ref(T) y se encontro ~a"
+                                  (tipo->texto t)))))))
+      (set-exp (referencia valor)
+        (let ((tr (tipo-de-expresion referencia amb registros))
+              (tv (tipo-de-expresion valor amb registros)))
+          (if (tipo-aborto? tr) tipo-aborto
+              (cases tipo tr
+                (ref-tipo (contenido)
+                  (begin (exigir-tipo tv contenido 'set)
+                         (if (tipo-aborto? tv) tipo-aborto (unit-tipo))))
+                (else (eopl:error 'set "Se esperaba tipo ref(T) y se encontro ~a"
+                                  (tipo->texto tr)))))))
+      (begin-exp (primera resto) (tipo-de-secuencia (cons primera resto) amb registros))
+      (if-exp (prueba entonces pruebas ramas alternativa)
+        (begin (exigir-tipo (tipo-de-expresion prueba amb registros) (bool-tipo) 'if)
+               (unificar-tipos (tipo-de-expresion entonces amb registros)
+                                (tipo-rama-elif pruebas ramas alternativa amb registros) 'if)))
+      (while-exp (prueba cuerpo)
+        (begin (exigir-tipo (tipo-de-expresion prueba amb registros) (bool-tipo) 'while)
+               (tipo-de-expresion cuerpo amb registros) (unit-tipo)))
+      (prim-exp (prim args)
+        (let* ((tipos (tipos-de-expresiones args amb registros))
+               (resultado (tipo-de-primitiva prim tipos)))
+          (if (hay-aborto? tipos) tipo-aborto resultado)))
+      (proc-exp (ids tipos cuerpo)
+        (begin (validar-tipos-declarados! tipos registros)
+               (let ((tipo-cuerpo
+                      (tipo-de-expresion cuerpo
+                                          (extender-amb-tipos ids tipos amb)
+                                          registros)))
+                 (proc-tipo tipos tipo-cuerpo))))
+      (apply-exp (rator rands)
+        (let ((tr (tipo-de-expresion rator amb registros))
+              (ta (tipos-de-expresiones rands amb registros)))
+          (if (tipo-aborto? tr) tipo-aborto
+              (cases tipo tr
+                (proc-tipo (parametros resultado)
+                  (begin (exigir-aridad 'apply ta (length parametros))
+                         (verificar-argumentos! ta parametros)
+                         (if (hay-aborto? ta) tipo-aborto resultado)))
+                (else (eopl:error 'apply
+                                  "Se esperaba un tipo de procedimiento y se encontro ~a"
+                                  (tipo->texto tr)))))))
+      (letrec-exp (retornos nombres ids-lista tipos-lista cuerpos cuerpo)
+        (tipo-de-letrec retornos nombres ids-lista tipos-lista cuerpos cuerpo amb registros))
+      (atomic-exp (cuerpo id manejador)
+        (unificar-tipos (tipo-de-expresion cuerpo amb registros)
+                         (tipo-de-expresion manejador
+                                             (extender-amb-tipos (list id)
+                                                                 (list (string-tipo)) amb)
+                                             registros)
+                         'atomic))
+      (abort-exp (e) (begin (exigir-tipo (tipo-de-expresion e amb registros)
+                                          (string-tipo) 'abort) tipo-aborto))
+      (new-exp (nombre campos exps) (tipo-de-nuevo nombre campos exps amb registros))
+      (field-exp (e campo)
+        (let ((t (tipo-de-expresion e amb registros)))
+          (if (tipo-aborto? t) tipo-aborto
+              (cases tipo t
+                (registro-tipo (nombre)
+                  (tipo-campo (buscar-registro registros nombre 'field) campo 'field))
+                (else (eopl:error 'field
+                                  "Se esperaba un tipo de registro y se encontro ~a"
+                                  (tipo->texto t))))))))))
+```
+
+**Estrategia de demostración:** inducción estructural sobre la expresión, con el
+ambiente de tipos $\Gamma$ y las declaraciones de registros $R$.
+
+**Demostración.**
+
+- **Caso base.** Cada literal recibe el tipo de su constructor. Para
+  una variable $x$, la búsqueda devuelve $\Gamma(x)$ o señala la
+  ausencia de la ligadura.
+- **Caso inductivo.** Suponemos que los hijos se comprueban correctamente
+  bajo el ambiente que les corresponde.
+  - `let` analiza las ligaduras en el ambiente exterior. `proc` agrega
+    los parámetros y `letrec` instala todas las firmas antes de revisar
+    los cuerpos. `apply` comprueba el operador, la aridad y cada argumento
+    cuando dispone de una firma de procedimiento.
+  - `ref` forma el tipo de referencia, `deref` recupera el contenido y
+    `set` exige compatibilidad con ese contenido. `new` valida nombres,
+    cantidad y tipos de los campos. `field` consulta el campo declarado.
+  - `begin` revisa toda la secuencia. El condicional exige pruebas
+    booleanas y unifica las ramas. `while` verifica prueba y cuerpo y
+    recibe tipo `unit`. Las primitivas se someten a sus firmas.
+  - `abort` exige un mensaje compatible con `string` y produce $\bot$.
+    `atomic` comprueba el manejador bajo $\Gamma[m:\texttt{string}]$
+    y unifica su resultado con el del cuerpo según 3.6.
+- **Terminación.** Cada paso procesa subárboles propios o listas
+  más cortas. Una llamada recursiva del programa consulta una firma
+  ya instalada y el chequeo de `while` visita su cuerpo una sola vez.
+
+**Conclusión:** `tipo-de-expresion` obtiene el tipo de la expresión
+o informa el error correspondiente sin consultar el almacén ni ejecutar
+el programa.
+
+---
+
 ## 3. Propiedades adicionales (si aplica)
 
 Incluya en esta sección cualquier propiedad adicional que el
@@ -1217,16 +1708,31 @@ $$
 \frac{\Gamma \vdash e : t}{\Gamma \vdash \texttt{print}(e) : \texttt{unit}}
 $$
 
-(`!=` y `or` son como `==` y `and`.) En todas las reglas, un operando
-de tipo $\bot$ es aceptado ($\bot \preceq t$) y la expresión completa
-toma tipo $\bot$, porque nunca llega a producir un valor. $\sup_{\preceq}$
-de dos tipos es el mayor de ellos si son comparables, y error si no.
+(`!=` y `or` son como `==` y `and`.) La relación $\bot\preceq t$ permite
+usar una expresión que aborta donde se espera un valor de tipo $t$.
+
+- En una secuencia, si una expresión tiene tipo $\bot$, el chequeador
+  revisa también las expresiones restantes y asigna $\bot$ a la
+  secuencia si las comprobaciones tienen éxito. También propaga
+  $\bot$ desde las ligaduras de `let` y los argumentos de primitivas.
+- En `if` se unifican los tipos de las ramas y en `atomic` los del
+  cuerpo y el manejador. La unificación elige el mayor de dos tipos
+  comparables y rechaza tipos incompatibles. Como $\sup_{\preceq}\{\bot,t\}=t$, tanto `if true then 1 else abort("x") end` como
+  `atomic abort("x") onfail (m) 3 end` tienen tipo `int`.
+- En `proc () abort("x") end` el tipo es $(\,\to\bot)$. Crear la
+  clausura no ejecuta el cuerpo.
 
 **Concordancia.** Sea $V[t]$ el conjunto de valores de tipo $t$:
 $V[\texttt{int}]$ son los `num-val` con entero exacto,
 $V[\texttt{float}]$ los `num-val` con flotante,
-$V[\texttt{ref}(t)]$ los `ref-val` $\ell$ con $\ell < |\sigma|$,
-$V[(\vec{a} \to r)]$ las clausuras cuyo cuerpo tiene tipo $s \preceq r$
+$V[\texttt{ref}(t)]$ las referencias válidas a celdas de tipo $t$:
+
+$$
+V[\texttt{ref}(t)]=\{\,\texttt{ref-val}(\ell)\mid
+0\leq\ell<|\sigma| \land \Sigma(\ell)=t\,\}.
+$$
+
+El conjunto $V[(\vec{a} \to r)]$ contiene las clausuras cuyo cuerpo tiene tipo $s \preceq r$
 bajo parámetros $\vec{a}$, etc. El ambiente $\rho$ **concuerda** con
 $\Gamma$ y el almacén $\sigma$ con un tipado de celdas $\Sigma$ si
 $\text{dom}(\rho) = \text{dom}(\Gamma)$, $\rho(x) \in V[\Gamma(x)]$ para
@@ -1255,7 +1761,7 @@ representativos:
 
 - *Literales y variables:* el valor es del tipo por construcción y,
   para $x$, por la concordancia y 2.1.
-- *`if`:* por hipótesis de inducción cada prueba evalúa a un `bool`,
+- *`if`:* cada prueba que retorna normalmente produce un `bool`,
   así que `expval->bool` no falla (2.3), y la rama elegida da un
   valor de tipo $s_i \preceq s$.
 - *`set`:* $e_1$ da $\ell$ con $\Sigma(\ell) = t$ y $e_2$ da un valor
