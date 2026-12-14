@@ -2,10 +2,7 @@
 ;Autores: Oliver De Jesus Arboleda Baez 2459684, Maria Fernanda Betancourt Montoya 2459510, Kevin Andres Rosero Romo 2459554
 
 ;; ==========================================================
-;; Fachada principal del intérprete TxLang-UV
-
-;; Este módulo conecta y exporta los componentes implementados
-;; en src para que las baterías de pruebas puedan utilizarlos.
+;; Fachada del interprete TxLang-UV
 
 (require "src/sintaxis.rkt"
          "src/unparse.rkt"

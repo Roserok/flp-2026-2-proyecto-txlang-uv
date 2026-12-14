@@ -4,7 +4,7 @@
 (require "sintaxis.rkt")
 
 ;; ==========================================================
-;; 1. Función auxiliar para unir listas de textos
+;; 1. Funcion auxiliar para unir listas de textos
 ;; ==========================================================
 
 (define unir-con
@@ -73,11 +73,9 @@
         (symbol->string nombre)))))
 
 ;; ==========================================================
-;; 5. Unparse de parámetros
+;; 5. Unparse de parametros
 ;; ==========================================================
 
-;; Convierte, por ejemplo:
-;; (x int, y bool) en "x: int, y: bool"
 
 (define unparse-parametros
   (lambda (ids tipos)
@@ -96,8 +94,6 @@
 ;; 6. Unparse de ligaduras
 ;; ==========================================================
 
-;; Convierte, por ejemplo:
-;; (a e1, b e2) en "a = e1, b = e2"
 
 (define unparse-ligaduras
   (lambda (ids exps)
@@ -143,8 +139,7 @@
 ;; 8. Unparse de expresiones
 ;; ==========================================================
 
-;; El scanner admite decimales, pero no exponentes. Desplazar el punto
-;; en el texto conserva los digitos sin redondear de nuevo el numero.
+;; Flotantes en notacion decimal
 (define decimal-flotante
   (lambda (n)
     (let* ((texto (number->string n))
@@ -218,7 +213,7 @@
          (unparse-expresion e)
          ")"))
 
-      ;; Asignación
+      ;; Asignacion
       (set-exp (e1 e2)
         (string-append
          "set "
@@ -284,7 +279,7 @@
          (unparse-expresion cuerpo)
          " end"))
 
-      ;; Aplicación
+      ;; Aplicacion
       (apply-exp (rator rands)
         (string-append
          "apply "
@@ -293,7 +288,7 @@
          (unir-con (map unparse-expresion rands) ", ")
          ")"))
 
-      ;; Recursión
+      ;; Recursion
       (letrec-exp (tipos-ret nombres ids-lista tipos-lista cuerpos cuerpo)
         (string-append
          "letrec "
@@ -353,7 +348,7 @@
          ")")))))
 
 ;; ==========================================================
-;; 9. Exportación del módulo
+;; 9. Exportacion del modulo
 ;; ==========================================================
 
 (provide (all-defined-out))

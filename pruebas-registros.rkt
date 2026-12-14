@@ -4,7 +4,7 @@
 (require "interprete-txlang.rkt")
 (require (only-in racket/base with-handlers exn:fail? exn-message))
 
-;; Si una prueba falla se detiene la bateria con el programa y su resultado.
+;; Verificacion de un registro
 (define verificar-registro
   (lambda (programa esperado)
     (let ((resultado (correr programa)))

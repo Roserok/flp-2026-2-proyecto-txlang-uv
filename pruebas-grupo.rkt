@@ -1,7 +1,7 @@
 #lang eopl
 ;Autores: Oliver De Jesus Arboleda Baez 2459684, Maria Fernanda Betancourt Montoya 2459510, Kevin Andres Rosero Romo 2459554
 
-;; Pruebas del grupo. Ejecutar con racket pruebas-grupo.rkt.
+;; Pruebas del grupo
 
 (require (only-in racket/base with-handlers exn:fail? exn-message))
 (require "interprete-txlang.rkt")
@@ -9,7 +9,7 @@
 (define pasadas 0)
 (define fallidas 0)
 
-;; Corre el programa y, si aborta, devuelve el mensaje precedido de ERROR.
+;; Ejecucion de un programa
 (define intentar
   (lambda (texto)
     (with-handlers ((exn:fail? (lambda (e) (string-append "ERROR: " (exn-message e)))))
@@ -28,19 +28,19 @@
                (eopl:printf "  FALLA ~a: se esperaba ~s y llegó ~s~%"
                             etiqueta esperado obtenido)))))
 
-;; El programa devuelve el texto esperado.
+;; Prueba de valor
 (define prueba
   (lambda (etiqueta texto esperado)
     (verificar etiqueta (intentar texto) esperado)))
 
-;; El chequeador asigna al programa el tipo esperado.
+;; Prueba de tipo
 (define prueba-tipo
   (lambda (etiqueta texto esperado)
     (verificar etiqueta
                (intentar-tipo texto)
                esperado)))
 
-;; Ejecuta solamente el chequeador estatico.
+;; Ejecucion del chequeador
 (define intentar-tipo
   (lambda (texto)
     (with-handlers ((exn:fail? (lambda (e) (string-append "ERROR: " (exn-message e)))))
@@ -58,8 +58,7 @@
                     (else (buscar (+ posicion 1)))))))
         (buscar 0)))))
 
-;; Un programa mal tipado debe rechazarse antes de evaluarse y reportar el
-;; tipo esperado y el encontrado.
+;; Prueba de rechazo por tipos
 (define prueba-tipo-rechazo
   (lambda (etiqueta texto mensaje-esperado)
     (let ((resultado (intentar-tipo texto)))
@@ -71,7 +70,7 @@
                  (eopl:printf "  FALLA ~a: se esperaba el mensaje ~s y llegó ~s~%"
                               etiqueta mensaje-esperado resultado))))))
 
-;; El programa se rechaza, por el chequeador o por el intérprete.
+;; Prueba de rechazo
 (define prueba-rechazo
   (lambda (etiqueta texto)
     (let ((r (intentar texto)))
@@ -81,22 +80,20 @@
           (begin (set! fallidas (+ fallidas 1))
                  (eopl:printf "  FALLA ~a: se esperaba un rechazo y llegó ~s~%" etiqueta r))))))
 
-;; unparse del árbol de un texto vuelve a parsear al mismo árbol.
+;; Prueba de unparse
 (define ida-y-vuelta
   (lambda (etiqueta texto)
     (let ((una (unparse (scan&parse texto))))
       (verificar etiqueta (unparse (scan&parse una)) una))))
 
 ;;; ==========================================================
-;;; Primera entrega: léxico, gramática, unparse y núcleo
+;;; Primera entrega: lexico, gramatica, unparse y nucleo
 ;;; ==========================================================
 
 (eopl:printf "~%== Primera entrega ==~%")
 
 
-;; Estas pruebas validan el alcance de sintaxis de la primera entrega. Las
-;; construcciones de segunda entrega se parsean y se reconstruyen, aunque su
-;; evaluación se implementa posteriormente.
+;; Sintaxis
 (ida-y-vuelta "comentarios y let"
                 "let x = 1 // comentario de linea\n in x end")
 (ida-y-vuelta "literales y condicional con elif"
@@ -110,7 +107,7 @@
 (ida-y-vuelta "registro, atomic y abort"
                 "record Cuenta { saldo: ref(int) } let c = new Cuenta { saldo = ref(10) } in atomic set field(c, saldo) := 0 onfail (m) abort(m) end end")
 
-;; Pruebas de evaluación del núcleo de la primera entrega.
+;; Nucleo del interprete
 (prueba "literal flotante" "+(1.5, 2.5)" "4.0")
 (prueba "literales cadena y caracter"
         "if true then \"hola\" else \"fin\" end"
@@ -234,7 +231,7 @@
 (prueba-rechazo "un error de ejecucion no lo atrapa onfail"
                 "atomic /(1, 0) onfail (m) 0 end")
 
-;; Division entre flotantes: es la division real, no la entera.
+;; Division
 (prueba "division de flotantes con valores enteros"
         "/(5.0, 2.0)"
         "2.5")
@@ -245,7 +242,7 @@
         "/(7, 2)"
         "3")
 
-;; to-number tiene tipo (string -> int) y acepta cualquier cadena.
+;; to-number
 (prueba-tipo "tipo de to-number"
              "proc (s: string) to-number(s) end"
              "(string -> int)")
@@ -264,7 +261,7 @@
 (prueba-rechazo "to-number con un argumento que no es cadena"
                 "to-number(5)")
 
-;; El tipo de abort solo es comodin donde no se guarda un valor.
+;; Tipo de abort
 (prueba "ramas: un procedimiento normal y uno que aborta"
         "let f = if true then proc () 5 end else proc () abort(\"x\") end end in +(apply f (), 1) end"
         "6")

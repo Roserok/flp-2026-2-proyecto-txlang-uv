@@ -6,12 +6,11 @@
 
 ;; =========================================================
 ;; MODULO: VALORES
-;; Define los diferentes valores que puede manejar TxLang-UV.
 
 
 (define-datatype expval expval?
 
-  ;; Valores numericos: enteros y reales.
+  ;; Valores numericos.
   (num-val
    (numero number?))
 
@@ -28,32 +27,28 @@
    (caracter char?))
 
   ;; Procedimientos.
-  ;; Guardan sus parametros, cuerpo y ambiente.
   (proc-val
    (parametros list?)
    (cuerpo expresion?)
-   ;; amb-extendido valida el ambiente al aplicar la clausura.
    (ambiente (lambda (valor) #t)))
 
-  ;; Referencias a posiciones del almacen.
+  ;; Referencias.
   (ref-val
    (posicion integer?))
 
-  ;; El registro es inmutable. Un campo puede guardar una referencia.
+  ;; Registros.
   (registro-val
    (nombre symbol?)
    (campos (list-of symbol?))
    (valores (list-of expval?)))
 
-  ;; Valor unitario, util cuando una expresion
-  ;; no necesita devolver un resultado significativo.
+  ;; Valor unitario.
   (unit-val))
 
 
 
 ;; =========================================================
 ;; EXTRACTORES DE VALORES
-;; Permiten obtener el contenido de cada tipo de valor.
 
 
 (define expval->num
@@ -119,7 +114,7 @@
 
 
 ;; =========================================================
-;; Los campos y sus valores conservan el orden escrito en new.
+;; Acceso a campos de registros
 (define expval->campo
   (lambda (valor campo)
     (cases expval valor
@@ -142,7 +137,7 @@
                        (if (null? (cdr campos)) "" ", ")
                        (campos->texto (cdr campos) (cdr valores))))))
 
-;; Convierte un valor expresado en una representacion legible
+;; Valor expresado a texto
 
 (define expval->texto
   (lambda (valor)

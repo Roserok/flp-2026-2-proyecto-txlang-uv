@@ -2,11 +2,7 @@
 ;Autores: Oliver De Jesus Arboleda Baez 2459684, Maria Fernanda Betancourt Montoya 2459510, Kevin Andres Rosero Romo 2459554
 
 ;; ==========================================================
-;; 1. Especificación léxica
-
-;; Comentarios:
-;; - De línea: // hasta el fin del renglón.
-;; - De bloque: #| ... |#.
+;; 1. Especificacion lexica
 
 (define especificacion-lexica
   '((espacio (whitespace) skip)
@@ -21,7 +17,7 @@
     (caracter ("'" (not #\') "'") string)))
 
 ;; ==========================================================
-;; 2. Especificación gramatical
+;; 2. Especificacion gramatical
 
 (define especificacion-gramatical
   '((programa ((arbno decl-registro) expresion) un-programa)
@@ -58,12 +54,12 @@
       "in" expresion "end")
      let-exp)
 
-    ;; Referencias y asignación
+    ;; Referencias y asignacion
     (expresion ("ref" "(" expresion ")") ref-exp)
     (expresion ("deref" "(" expresion ")") deref-exp)
     (expresion ("set" expresion ":=" expresion) set-exp)
 
-    ;; Secuenciación
+    ;; Secuenciacion
     (expresion
      ("begin" expresion (arbno ";" expresion) "end")
      begin-exp)
@@ -89,12 +85,12 @@
       expresion "end")
      proc-exp)
 
-    ;; Aplicación
+    ;; Aplicacion
     (expresion
      ("apply" expresion "(" (separated-list expresion ",") ")")
      apply-exp)
 
-    ;; Recursión
+    ;; Recursion
     (expresion
      ("letrec"
       (arbno tipo identificador
@@ -142,7 +138,7 @@
     (primitiva ("print") print-prim)))
 
 ;; ==========================================================
-;; 3. Generación de datatypes y parser
+;; 3. Generacion de datatypes y parser
 
 (sllgen:make-define-datatypes
  especificacion-lexica
@@ -153,10 +149,7 @@
    especificacion-lexica
    especificacion-gramatical))
 
-;; SLLGEN representa las repeticiones mediante arbno y separated-list. La
-;; especificacion de TxLang-UV exige al menos una declaracion en letrec y al
-;; menos un argumento en las primitivas; se validan aqui para conservar esa
-;; cardinalidad en la interfaz publica del parser.
+;; Validacion de cardinalidad del arbol
 (define validar-lista-expresiones!
   (lambda (expresiones)
     (if (null? expresiones)
@@ -235,7 +228,7 @@
   (lambda (texto)
     (validar-programa-forma! (scan&parse/sllgen texto))))
 
-;; Permite consultar los datatypes generados por SLLGEN.
+;; Datatypes generados por SLLGEN
 (define mostrar-datatypes
   (lambda ()
     (sllgen:list-define-datatypes
@@ -262,6 +255,6 @@
         (string-ref s 0))))
 
 ;; ==========================================================
-;; 5. Exportación del módulo
+;; 5. Exportacion del modulo
 
 (provide (all-defined-out))

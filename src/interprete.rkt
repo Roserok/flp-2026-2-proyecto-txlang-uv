@@ -10,7 +10,6 @@
 ;; =========================================================
 ;; MODULO: INTERPRETE
 ;; Evaluacion de expresiones TxLang-UV.
-;; Alcance: primera entrega, transacciones y registros.
 ;; =========================================================
 
 
@@ -128,8 +127,6 @@
 
         (if (and (eq? nombre '/) (= b 0))
             (eopl:error nombre "Division por cero")
-            ;; integer? es verdadero para 5.0; exact? distingue los
-            ;; enteros de los flotantes, que van por la division real.
             (if (and (eq? nombre '/)
                      (integer? a) (exact? a)
                      (integer? b) (exact? b))
@@ -188,7 +185,7 @@
           (unit-val () #t)
           (else #f)))
 
-      ;; El orden de los campos no cambia el valor de un registro.
+      ;; Igualdad de registros
       (registro-val (nombre campos valores)
         (cases expval b
           (registro-val (otro-nombre otros-campos otros-valores)
@@ -220,10 +217,7 @@
 
 
 ;; ---------------------------------------------------------
-;; to-number tiene tipo (string -> int): solo acepta un signo
-;; opcional seguido de digitos decimales. Asi se rechazan textos
-;; que string->number de Racket aceptaria, como "1/2", "#x10" o
-;; "2.5", y el valor siempre es del tipo que fijo el chequeador.
+;; Validacion del texto de to-number
 
 (define solo-digitos?
   (lambda (caracteres)
@@ -357,21 +351,8 @@
 
 ;; ---------------------------------------------------------
 ;; 11. Transacciones: atomic y abort
-;;
-;; El almacen (almacen.rkt) lleva la pila de transacciones y
-;; sabe abrir, confirmar y revertir. Aqui se resuelve el flujo
-;; de control: abort tiene que salir del cuerpo del atomic mas
-;; interno, sin importar que tan adentro se evalue.
-;;
-;; Para eso cada atomic captura su continuacion con
-;; call-with-current-continuation y la apila en pila-escapes.
-;; abort toma la de la cima, revierte la transaccion de la cima
-;; y salta a esa continuacion con el mensaje. Las dos pilas
-;; crecen y decrecen juntas: la cima de pila-escapes siempre
-;; corresponde a la transaccion de la cima del almacen.
 
-;; Lo que devuelve el cuerpo de un atomic: termino bien con un
-;; valor, o aborto con un mensaje.
+;; Resultado del cuerpo de un atomic
 (define-datatype resultado-atomic resultado-atomic?
   (cuerpo-terminado
    (valor expval?))
@@ -385,14 +366,7 @@
     (set! pila-escapes '())))
 
 
-;; atomic <cuerpo> onfail (id) <manejador> end
-;; 1. Abre la transaccion y apila el punto de escape.
-;; 2. Si el cuerpo termina, desapila y confirma: el valor del
-;;    bloque es el del cuerpo.
-;; 3. Si el cuerpo aborta, ejecutar-abort ya desapilo y
-;;    revirtio; se evalua el manejador con id ligado al
-;;    mensaje. El manejador corre fuera de la transaccion, asi
-;;    que un abort dentro de el lo atrapa el atomic padre.
+;; Evaluacion de atomic
 
 (define evaluar-atomic
   (lambda (cuerpo manejador-id manejador amb)
@@ -417,8 +391,7 @@
                          amb)))))))
 
 
-;; abort(E): E debe ser una cadena. Fuera de todo atomic
-;; detiene el programa con un error.
+;; Evaluacion de abort
 
 (define ejecutar-abort
   (lambda (valor)
@@ -561,7 +534,7 @@
         (ejecutar-abort (value-of e amb)))
 
 
-      ;; El chequeador ya valido los nombres y tipos de los campos.
+      ;; Registros
       (new-exp (nombre campos valores)
         (registro-val nombre campos (evaluar-lista valores amb)))
 

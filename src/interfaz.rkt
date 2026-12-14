@@ -8,7 +8,7 @@
          "tipos.rkt"
          "interprete.rkt")
 
-;; Interpreta un programa TxLang
+;; Interpretacion de un programa
 (define interpretar
   (lambda (texto)
     (let ((arbol (scan&parse texto)))
@@ -20,7 +20,7 @@
                          (inicializar-escapes!)
                          (value-of expresion (amb-vacio)))))))))
 
-;; Ejecuta un programa y devuelve su resultado como texto
+;; Ejecucion de un programa
 (define correr
   (lambda (texto)
     (expval->texto (interpretar texto))))

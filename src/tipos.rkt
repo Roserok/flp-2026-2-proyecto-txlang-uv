@@ -3,10 +3,7 @@
 
 (require "sintaxis.rkt")
 
-;; El marcador interno representa abort(E): la expresion no retorna y, por
-;; tanto, es compatible con el tipo que su contexto espere.
-;; proc-tipo exige un resultado tipo?. El nombre interno empieza por
-;; un caracter que nunca puede iniciar un identificador de TxLang.
+;; Tipo interno de abort
 (define tipo-aborto (registro-tipo '@aborto))
 (define tipo-aborto? (lambda (t) (eq? t tipo-aborto)))
 
@@ -72,9 +69,7 @@
            (lista-tipos-iguales? (cdr unos) (cdr otros)))
           (else #f))))
 
-;; Igualdad estructural exacta. El marcador de abort solo es igual a si
-;; mismo: dentro de ref(T) o de los parametros de un procedimiento no
-;; actua como comodin, porque ahi un valor si se guarda o se recibe.
+;; Igualdad de tipos
 (define tipo-igual?
   (lambda (uno otro)
     (cond ((or (tipo-aborto? uno) (tipo-aborto? otro))
@@ -104,11 +99,7 @@
     (if (tipo-aborto? t) #t
         (cases tipo t (int-tipo () #t) (float-tipo () #t) (else #f)))))
 
-;; Un valor de tipo encontrado puede usarse donde se espera el tipo
-;; esperado. abort(E) no regresa, asi que sirve donde se espere cualquier
-;; tipo, y un procedimiento que siempre aborta sirve donde se espere un
-;; procedimiento con los mismos parametros y cualquier resultado. En ref(T)
-;; la comparacion es exacta: por una referencia tambien se escribe.
+;; Compatibilidad de tipos
 (define tipo-compatible?
   (lambda (encontrado esperado)
     (cond ((tipo-aborto? encontrado) #t)
@@ -129,7 +120,7 @@
         (eopl:error quien "Se esperaba tipo ~a y se encontro ~a"
                     (tipo->texto esperado) (tipo->texto encontrado)))))
 
-;; Tipo comun de dos ramas: el mas informativo de los dos.
+;; Unificacion de tipos
 (define unificar-tipos
   (lambda (uno otro quien)
     (cond ((tipo-compatible? uno otro) otro)
@@ -275,9 +266,6 @@
                               (exigir-tipo (car args) (string-tipo) 'length) (int-tipo)))
       (to-string-prim () (begin (exigir-aridad 'to-string args 1) (string-tipo)))
       (to-number-prim () (begin (exigir-aridad 'to-number args 1)
-                                 ;; (string -> int): el tipo no depende del
-                                 ;; contenido de la cadena, que el chequeador
-                                 ;; no conoce porque no consulta el almacen.
                                  (exigir-tipo (car args) (string-tipo) 'to-number)
                                  (int-tipo)))
       (print-prim () (begin (exigir-aridad 'print args 1) (unit-tipo))))))
@@ -373,7 +361,6 @@
       (unit-exp () (unit-tipo)) (var-exp (id) (buscar-tipo amb id))
       (let-exp (ids exps cuerpo)
         (let ((tipos (tipos-de-expresiones exps amb registros)))
-          ;; Todas las ligaduras de let se analizan en el ambiente exterior.
           (let* ((local (extender-amb-tipos ids tipos amb))
                  (resultado (tipo-de-expresion cuerpo local registros)))
             (if (hay-aborto? tipos) tipo-aborto resultado))))

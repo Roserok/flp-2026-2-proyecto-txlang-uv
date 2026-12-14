@@ -3,24 +3,21 @@
 
 ;; =========================================================
 ;; MODULO: ALMACEN
-;; Administra la memoria del interprete TxLang-UV.
 
 
 ;; Almacen inicial.
-;; Cada posicion del vector representa una ubicacion de memoria.
 
 (define almacen
   (make-vector 10 #f))
 
 
-;; Indica la siguiente posicion disponible.
+;; Siguiente posicion disponible.
 
 (define siguiente-posicion 0)
 
 
 ;; =========================================================
 ;; INICIALIZAR ALMACEN
-;; Reinicia la memoria para ejecutar un nuevo programa.
 
 (define inicializar-almacen!
   (lambda ()
@@ -31,7 +28,6 @@
 
 ;; =========================================================
 ;; AUMENTAR CAPACIDAD
-;; Duplica el espacio disponible cuando se llena el vector.
 
 (define aumentar-capacidad!
   (lambda ()
@@ -58,7 +54,6 @@
 
 ;; =========================================================
 ;; CREAR REFERENCIA
-;; Guarda un valor y devuelve su posicion en memoria.
 
 (define nuevo-ref
   (lambda (valor)
@@ -74,7 +69,6 @@
 
 ;; =========================================================
 ;; CONSULTAR REFERENCIA
-;; Devuelve el valor guardado en una posicion
 
 (define obtener-ref
   (lambda (posicion)
@@ -90,7 +84,6 @@
 
 ;; =========================================================
 ;; MODIFICAR REFERENCIA
-;; Reemplaza el valor guardado en una posicion.
 
 (define actualizar-ref!
   (lambda (posicion valor)
@@ -117,18 +110,6 @@
 
 ;; =========================================================
 ;; PILA DE TRANSACCIONES
-;;
-;; Cada bloque atomic abre una transaccion. Una transaccion
-;; guarda dos cosas:
-;;   - limite: el valor de siguiente-posicion al abrirla. Las
-;;     celdas con posicion >= limite se crearon dentro de ella.
-;;   - bitacora: lista de pares (posicion . valor-anterior) de
-;;     las celdas que ya existian y que la transaccion modifico.
-;;     Solo se guarda la primera escritura de cada celda, que es
-;;     la que tiene el valor de entrada. La lista se arma con
-;;     cons, asi que la escritura mas reciente queda adelante.
-;;
-;; La transaccion mas interna esta en la cima de la pila.
 
 (define-datatype transaccion transaccion?
   (una-transaccion
@@ -138,21 +119,21 @@
 (define pila-transacciones '())
 
 
-;; Indica si hay alguna transaccion abierta.
+;; Transaccion abierta.
 
 (define en-transaccion?
   (lambda ()
     (not (null? pila-transacciones))))
 
 
-;; Cantidad de transacciones abiertas (profundidad de anidamiento).
+;; Profundidad de anidamiento.
 
 (define profundidad-transacciones
   (lambda ()
     (length pila-transacciones)))
 
 
-;; Busca una posicion en una bitacora.
+;; Busqueda en la bitacora.
 
 (define posicion-registrada?
   (lambda (posicion bitacora)
@@ -164,9 +145,6 @@
 
 ;; =========================================================
 ;; REGISTRAR ESCRITURA
-;; Se llama antes de escribir en una celda. Si hay una
-;; transaccion abierta, la celda existia antes de abrirla y
-;; aun no estaba en su bitacora, guarda su valor actual.
 
 (define registrar-escritura!
   (lambda (posicion)
@@ -188,7 +166,6 @@
 
 ;; =========================================================
 ;; ABRIR TRANSACCION
-;; Apila una transaccion nueva con la bitacora vacia.
 
 (define abrir-transaccion!
   (lambda ()
@@ -197,7 +174,7 @@
                 pila-transacciones))))
 
 
-;; Saca la transaccion de la cima y la devuelve.
+;; Salida de la transaccion de la cima.
 
 (define sacar-transaccion!
   (lambda (quien)
@@ -210,12 +187,6 @@
 
 ;; =========================================================
 ;; CONFIRMAR TRANSACCION
-;; Las escrituras quedan. Si hay una transaccion padre, ella
-;; hereda las entradas de la bitacora de la hija que el padre
-;; necesitaria para revertir: celdas que ya existian al abrir
-;; el padre y que el padre aun no tenia registradas. Asi, si
-;; despues el padre aborta, tambien deshace lo que la hija
-;; confirmo.
 
 (define confirmar-transaccion!
   (lambda ()
@@ -234,9 +205,7 @@
             #t)))))
 
 
-;; Agrega a la bitacora del padre las entradas de la hija que
-;; le sirven. Las entradas llegan de la mas antigua a la mas
-;; reciente, para que en el padre queden en orden de escritura.
+;; Herencia de la bitacora hija al padre.
 
 (define heredar-bitacora
   (lambda (entradas limite-padre bitacora-padre)
@@ -253,12 +222,6 @@
 
 ;; =========================================================
 ;; REVERTIR TRANSACCION
-;; 1. Devuelve cada celda modificada a su valor de entrada,
-;;    de la escritura mas reciente a la mas antigua.
-;; 2. Descarta las celdas creadas dentro de la transaccion:
-;;    siguiente-posicion vuelve al limite, de modo que
-;;    obtener-ref y actualizar-ref! las rechazan.
-;; Al terminar, el almacen es identico al que habia al abrirla.
 
 (define revertir-transaccion!
   (lambda ()
