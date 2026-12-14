@@ -570,13 +570,3 @@
 
 
 (provide (all-defined-out))
-
-(define probar-interprete
-  (lambda (codigo)
-    (let ((arbol (scan&parse codigo)))
-      (cases programa arbol
-        (un-programa (declaraciones expresion)
-          (begin
-            (inicializar-almacen!)
-            (inicializar-escapes!)
-            (value-of expresion (amb-vacio))))))))
